@@ -3,7 +3,7 @@ package ua.fictionallibrary.digital_lib.digitizedbook;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("digitizedBookFilterOptionsRefreshScheduler")
 public class FilterOptionsRefreshScheduler {
     private final DigitizedBookService digitizedBookService;
 

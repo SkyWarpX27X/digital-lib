@@ -29,7 +29,8 @@ services:
     entrypoint: >
       /bin/sh -c "
       until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
-      mc mb --ignore-existing local/digital-lib
+      mc mb --ignore-existing local/digital-lib;
+      exec sleep infinity
       "
     labels:
       org.springframework.boot.ignore: "true"

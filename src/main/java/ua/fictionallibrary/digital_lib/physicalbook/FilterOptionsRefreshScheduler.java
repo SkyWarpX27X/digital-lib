@@ -3,7 +3,7 @@ package ua.fictionallibrary.digital_lib.physicalbook;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("physicalBookFilterOptionsRefreshScheduler")
 public class FilterOptionsRefreshScheduler {
     private final PhysicalBookService physicalBookService;
 
