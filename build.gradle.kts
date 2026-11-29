@@ -18,8 +18,19 @@ repositories {
 	mavenCentral()
 }
 
+extra["springAiVersion"] = "2.1.0"
+extra["springModulithVersion"] = "2.1.1"
+extra["springCloudAwsVersion"] = "4.2.1"
+
+dependencyManagement {
+	imports {
+		mavenBom("io.awspring.cloud:spring-cloud-aws-dependencies:${property("springCloudAwsVersion")}")
+		mavenBom("org.springframework.modulith:spring-modulith-bom:${property("springModulithVersion")}")
+		mavenBom("org.springframework.ai:spring-ai-bom:${property("springAiVersion")}")
+	}
+}
+
 dependencies {
-	implementation(platform("org.springframework.modulith:spring-modulith-bom:2.1.1"))
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
@@ -32,7 +43,6 @@ dependencies {
 	implementation(project(":digital-lib-spring-boot-starter"))
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("io.jsonwebtoken:jjwt-api:0.12.6")
-	implementation(platform("io.awspring.cloud:spring-cloud-aws-dependencies:4.2.1"))
 	implementation("io.awspring.cloud:spring-cloud-aws-starter-s3")
 	implementation("org.apache.pdfbox:pdfbox:3.0.8")
 	implementation("org.springframework.boot:spring-boot-starter-mail")
@@ -40,6 +50,7 @@ dependencies {
 	implementation("com.github.ben-manes.caffeine:caffeine")
 	implementation("net.javacrumbs.shedlock:shedlock-spring:7.11.0")
 	implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0")
+	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 	runtimeOnly("org.postgresql:postgresql")
