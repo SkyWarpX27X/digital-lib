@@ -1,4 +1,4 @@
-package ua.fictionallibrary.digital_lib.bookanalysis.config;
+package ua.fictionallibrary.digital_lib.coveranalysis.config;
 
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
