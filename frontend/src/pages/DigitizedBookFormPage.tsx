@@ -1,7 +1,9 @@
 import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import AnalyzeCoverButton from '../components/AnalyzeCoverButton'
 import Layout from '../components/Layout'
+import { fillEmpty, type BookMetadataSuggestion } from '../coverAnalyses'
 import { LANGUAGES, RESOURCE_TYPES, type DigitizedBook, type DigitizedBookRequest } from '../digitizedBooks'
 import type { PhysicalBook } from '../physicalBooks'
 import { useTitle } from '../useTitle'
@@ -62,6 +64,8 @@ export default function DigitizedBookFormPage() {
   const [pdf, setPdf] = useState<File | null>(null)
   const [cover, setCover] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
+  // fields filled from the cover analysis, marked until the first edit
+  const [aiFields, setAiFields] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     if (!cover) return
@@ -85,7 +89,18 @@ export default function DigitizedBookFormPage() {
     }
   }, [creating, id, preselected])
 
-  const set = (patch: Partial<Form>) => setForm(current => ({ ...current, ...patch }))
+  const set = (patch: Partial<Form>) => {
+    setForm(current => ({ ...current, ...patch }))
+    setAiFields(current => new Set([...current].filter(field => !(field in patch))))
+  }
+
+  const applySuggestion = (suggestion: BookMetadataSuggestion) => {
+    const { patch, filled } = fillEmpty(form, suggestion)
+    // topic has no input on this form (it comes from the physical book), so don't change it unseen
+    delete patch.topic
+    setForm(current => ({ ...current, ...patch }))
+    setAiFields(new Set(filled.filter(field => field !== 'topic')))
+  }
 
   const choosePhysicalBook = (bookId: string) => {
     const book = physicalBooks.find(b => b.id === bookId)
@@ -129,11 +144,12 @@ export default function DigitizedBookFormPage() {
     }
   }
 
+  const aiBadge = (field: Field) => aiFields.has(field) && <span className="badge badge--primary">AI</span>
   const inputClass = (field: Field) => 'input' + (errors[field] ? ' input--invalid' : '')
   const error = (field: Field) => errors[field] && <span className="field__error">{errors[field]}</span>
   const text = (field: Field, label: string) => (
     <div className="field">
-      <label className="field__label" htmlFor={field}>{label}</label>
+      <label className="field__label" htmlFor={field}>{label} {aiBadge(field)}</label>
       <input id={field} name={field} className={inputClass(field)} value={form[field]}
              inputMode={field === 'publishingYear' ? 'numeric' : undefined}
              onChange={(e: ChangeEvent<HTMLInputElement>) => set({ [field]: e.target.value })} />
@@ -142,7 +158,7 @@ export default function DigitizedBookFormPage() {
   )
   const select = (field: Field, label: string, options: string[]) => (
     <div className="field">
-      <label className="field__label" htmlFor={field}>{label}</label>
+      <label className="field__label" htmlFor={field}>{label} {aiBadge(field)}</label>
       <select id={field} name={field} className={inputClass(field)} value={form[field]}
               onChange={e => set({ [field]: e.target.value })}>
         <option value="">Оберіть…</option>
@@ -164,6 +180,8 @@ export default function DigitizedBookFormPage() {
         <div className="form-card__body">
           {formError && <div className="alert alert--error" role="alert">{formError}</div>}
 
+          {creating && <AnalyzeCoverButton file={cover} onSuggestion={applySuggestion} />}
+
           {creating && (
             <div className="field">
               <label className="field__label" htmlFor="physicalBookId">Фізична книга</label>
@@ -184,7 +202,7 @@ export default function DigitizedBookFormPage() {
           <h2 className="form-section">Дані книги</h2>
           {text('name', 'Назва')}
           <div className="field">
-            <label className="field__label" htmlFor="authors">Автори</label>
+            <label className="field__label" htmlFor="authors">Автори {aiBadge('authors')}</label>
             <input id="authors" className={inputClass('authors')} value={form.authors}
                    onChange={e => set({ authors: e.target.value })} />
             {error('authors')}

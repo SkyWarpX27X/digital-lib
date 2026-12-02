@@ -28,7 +28,7 @@ public interface CoverAnalysisService {
      *         {@code BookMetadataSuggestion.empty()} on any model error; never throws because of the model.
      *         The analysis is persisted in both cases.
      * @throws ua.fictionallibrary.digital_lib.exception.InvalidUploadException if the file is empty, not a supported
-     *         image or too large (mapped to 400); nothing is persisted then
+     *         image or too large (mapped to 422); nothing is persisted then
      */
     CoverAnalysisResponse analyze(MultipartFile file, UUID userId);
 

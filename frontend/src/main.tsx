@@ -6,6 +6,7 @@ import { HOME, RequireAuth, RequireRole } from './auth/guards'
 import { STAFF_ROLES } from './bookOrders'
 import AddPhysicalBookPage from './pages/AddPhysicalBookPage'
 import BookOrdersPage from './pages/BookOrdersPage'
+import CoverAnalysesPage from './pages/CoverAnalysesPage'
 import NewBookOrderPage from './pages/NewBookOrderPage'
 import DigitizedBookFormPage from './pages/DigitizedBookFormPage'
 import DigitizedBookPage from './pages/DigitizedBookPage'
@@ -68,6 +69,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/library-cards" element={
             <RequireAuth>
               <RequireRole roles={['ADMIN']}><LibraryCardsPage /></RequireRole>
+            </RequireAuth>
+          } />
+          <Route path="/cover-analyses" element={
+            <RequireAuth>
+              <RequireRole roles={[...EDITOR_ROLES]}><CoverAnalysesPage /></RequireRole>
             </RequireAuth>
           } />
           <Route path="*" element={<NotFoundPage />} />

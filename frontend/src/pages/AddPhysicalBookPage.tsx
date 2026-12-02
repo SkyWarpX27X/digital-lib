@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import AnalyzeCoverButton from '../components/AnalyzeCoverButton'
 import Layout from '../components/Layout'
+import { fillEmpty, type BookMetadataSuggestion } from '../coverAnalyses'
 import type { PhysicalBook, PhysicalBookRequest } from '../physicalBooks'
 import { useTitle } from '../useTitle'
 
@@ -44,6 +46,14 @@ export default function AddPhysicalBookPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState<Form>(EMPTY_FORM)
   const [errors, setErrors] = useState<Errors>({})
+  // fields filled from the cover analysis, marked until the first edit
+  const [aiFields, setAiFields] = useState<Set<Field>>(new Set())
+
+  const applySuggestion = (suggestion: BookMetadataSuggestion) => {
+    const { patch, filled } = fillEmpty(form, suggestion)
+    setForm(current => ({ ...current, ...patch }))
+    setAiFields(new Set(filled))
+  }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -75,11 +85,16 @@ export default function AddPhysicalBookPage() {
       name: id,
       className: (multiline ? 'input input--textarea' : 'input') + (errors[id] ? ' input--invalid' : ''),
       value: form[id],
-      onChange: (e: { target: { value: string } }) => setForm({ ...form, [id]: e.target.value }),
+      onChange: (e: { target: { value: string } }) => {
+        setForm({ ...form, [id]: e.target.value })
+        setAiFields(current => new Set([...current].filter(field => field !== id)))
+      },
     }
     return (
       <>
-        <label className="field__label" htmlFor={id}>{label}</label>
+        <label className="field__label" htmlFor={id}>
+          {label} {aiFields.has(id) && <span className="badge badge--primary">AI</span>}
+        </label>
         {multiline
           ? <textarea {...props} rows={6} />
           : <input {...props} type="text" inputMode={id === 'publishingYear' ? 'numeric' : undefined} />}
@@ -94,6 +109,7 @@ export default function AddPhysicalBookPage() {
 
       <form className="card" onSubmit={handleSubmit} noValidate>
         <div className="form-card__body">
+          <AnalyzeCoverButton onSuggestion={applySuggestion} />
           {field('name', 'Назва')}
           {field('authors', 'Автори')}
           <p className="field__hint">Якщо авторів кілька, перелічіть їх через кому.</p>

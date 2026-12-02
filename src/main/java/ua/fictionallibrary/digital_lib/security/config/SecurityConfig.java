@@ -77,6 +77,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST,   "/api/v1/digitized-books").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
                         .requestMatchers(HttpMethod.PUT,    "/api/v1/digitized-books/{id}").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/digitized-books/{id}").hasRole(ADMIN)
+
+                        .requestMatchers("/api/v1/cover-analyses").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
                         .anyRequest().denyAll()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)

@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Disabled("Чекає на іншу частину")
+@Disabled("Waiting for implementation")
 @Import(CoverAnalysisIT.StubChatModelConfig.class)
 class CoverAnalysisIT extends AbstractIT {
 
@@ -141,11 +141,11 @@ class CoverAnalysisIT extends AbstractIT {
     }
 
     @Test
-    void analyze_invalidFile_returns400AndStoresNothing() throws Exception {
+    void analyze_invalidFile_returns422AndStoresNothing() throws Exception {
         mockMvc.perform(multipart(URL)
                         .file(new MockMultipartFile("file", "book.pdf", "application/pdf", TestFiles.samplePdf()))
                         .with(asDigitalArchiveDepartment()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent());
 
         assertThat(jdbc.sql("SELECT count(*) FROM cover_analyses").query(Long.class).single()).isZero();
     }
