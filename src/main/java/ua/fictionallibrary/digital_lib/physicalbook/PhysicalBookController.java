@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ProblemDetail;
@@ -24,6 +25,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/v1/physical-books")
 @Tag(name = "Фізичні книги", description = "Керування створенням, редагуванням, видаленням та отриманням фізичних книг")
+@SecurityRequirement(name = "bearerAuth")
 public class PhysicalBookController {
     private final PhysicalBookService service;
 

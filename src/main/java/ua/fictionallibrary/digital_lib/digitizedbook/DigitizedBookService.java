@@ -1,6 +1,8 @@
 package ua.fictionallibrary.digital_lib.digitizedbook;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.multipart.MultipartFile;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
@@ -15,14 +17,14 @@ import java.util.List;
 import java.util.UUID;
 
 public interface DigitizedBookService {
-    DigitizedBookResponse getDigitizedBook(UUID id, boolean canReadCopyrighted);
-    List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, boolean canReadCopyrighted);
-    List<DigitizedBookResponse> getDigitizedBooks(Collection<UUID> ids, boolean canReadCopyrighted);
+    DigitizedBookResponse getDigitizedBook(UUID id, @Nullable Viewer viewer);
+    List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, @Nullable Viewer viewer);
+    List<DigitizedBookResponse> getDigitizedBooks(Collection<UUID> ids, @Nullable Viewer viewer);
     DigitizedBookResponse addDigitizedBook(DigitizedBookRequest request, UUID physicalBookId, MultipartFile pdf,
                                            MultipartFile cover);
     DigitizedBookResponse updateDigitizedBook(UUID id, DigitizedBookRequest request);
     void deleteDigitizedBook(UUID id);
-    StoredFile getPdf(UUID id);
+    StoredFile getPdf(UUID id, @Nullable Viewer viewer);
     StoredFile getCover(UUID id);
     URL getPdfDownloadUrl(UUID id, Duration ttl);
     BookFilterOptions getFilterOptions();

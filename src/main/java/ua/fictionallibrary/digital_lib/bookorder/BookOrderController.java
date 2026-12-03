@@ -4,14 +4,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import ua.fictionallibrary.digital_lib.security.AppUserDetails;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import ua.fictionallibrary.digital_lib.common.OnCreate;
@@ -24,6 +24,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/v1/book-orders")
 @Tag(name = "Замовлення книги на оцифрування", description = "Керування створенням, редагуванням та отриманням замовлень (видалення не підтримується)")
+@SecurityRequirement(name = "bearerAuth")
 public class BookOrderController {
     private final BookOrderService service;
 
@@ -65,9 +66,7 @@ public class BookOrderController {
     @ApiResponse(responseCode = "403", description = "Читач може переглядати лише власні замовлення", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "Замовлення з вказаним ID не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<BookOrderResponse> getBookOrder(@PathVariable UUID id, @AuthenticationPrincipal AppUserDetails user){
-        BookOrderResponse order = service.getBookOrder(id);
-        requireOwnerOrStaff(order, user);
-        return ResponseEntity.ok(order);
+        return ResponseEntity.ok(service.getBookOrder(id, Viewer.of(user)));
     }
 
     @PatchMapping("/{id}")
@@ -78,15 +77,6 @@ public class BookOrderController {
     @ApiResponse(responseCode = "422", description = "Нелегальний перехід статусу замовлення", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<BookOrderResponse> updateOrderStatus(@PathVariable UUID id, @RequestBody UpdateStatusCommand command,
                                                                @AuthenticationPrincipal AppUserDetails user){
-        requireOwnerOrStaff(service.getBookOrder(id), user);
-        BookOrderResponse response = service.updateStatus(id, command);
-        return ResponseEntity.ok(response);
-    }
-
-    private static void requireOwnerOrStaff(BookOrderResponse order, AppUserDetails user) {
-        boolean staff = user.getAuthorities().stream().map(GrantedAuthority::getAuthority).filter(Objects::nonNull)
-                .anyMatch(a -> a.equals("ROLE_BOOK_DELIVERY_DEPARTMENT") || a.equals("ROLE_ADMIN"));
-        if (!staff && !order.creatorId().equals(user.getId()))
-            throw new AccessDeniedException("Reader can access only own orders");
+        return ResponseEntity.ok(service.updateStatus(id, command, Viewer.of(user)));
     }
 }

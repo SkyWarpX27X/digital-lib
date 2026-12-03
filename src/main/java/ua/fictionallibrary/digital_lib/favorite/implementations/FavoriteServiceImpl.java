@@ -8,6 +8,7 @@ import ua.fictionallibrary.digital_lib.favorite.Favorite;
 import ua.fictionallibrary.digital_lib.favorite.FavoriteId;
 import ua.fictionallibrary.digital_lib.favorite.FavoriteRepository;
 import ua.fictionallibrary.digital_lib.favorite.FavoriteService;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 
 import java.util.List;
@@ -40,9 +41,9 @@ public class FavoriteServiceImpl implements FavoriteService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DigitizedBookResponse> getFavorites(UUID userId, boolean canReadCopyrighted) {
-        List<UUID> ids = repository.findByUserId(userId).stream().map(Favorite::getBookId).toList();
-        return digitizedBookService.getDigitizedBooks(ids, canReadCopyrighted);
+    public List<DigitizedBookResponse> getFavorites(Viewer viewer) {
+        List<UUID> ids = repository.findByUserId(viewer.userId()).stream().map(Favorite::getBookId).toList();
+        return digitizedBookService.getDigitizedBooks(ids, viewer);
     }
 
     @Override

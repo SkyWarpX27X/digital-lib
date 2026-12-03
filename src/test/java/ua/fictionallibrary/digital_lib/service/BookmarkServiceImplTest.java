@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import ua.fictionallibrary.digital_lib.bookmark.*;
 import ua.fictionallibrary.digital_lib.bookmark.implementation.BookmarkServiceImpl;
+import ua.fictionallibrary.digital_lib.bookmark.dto.BookmarkRequest;
 import ua.fictionallibrary.digital_lib.bookmark.dto.BookmarkResponse;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.starter.exception.DuplicateException;
@@ -47,7 +48,7 @@ public class BookmarkServiceImplTest {
         when(repository.findByUserId(userId)).thenReturn(List.of(kept, orphan));
         DigitizedBookResponse book = new DigitizedBookResponse(kept.getBookId(), "Кобзар", List.of(), null, null,
                 null, null, null, false, null, null, true);
-        when(digitizedBookService.getDigitizedBooks(List.of(kept.getBookId(), orphan.getBookId()), false))
+        when(digitizedBookService.getDigitizedBooks(List.of(kept.getBookId(), orphan.getBookId()), null))
                 .thenReturn(List.of(book));
 
         List<BookmarkResponse> result = service.getUserBookmarks(userId);
@@ -59,6 +60,10 @@ public class BookmarkServiceImplTest {
         return new Bookmark(UUID.randomUUID(), UUID.randomUUID(), 42);
     }
 
+    private static BookmarkRequest request(Bookmark bookmark) {
+        return new BookmarkRequest(bookmark.getBookId(), bookmark.getPageNumber());
+    }
+
     private BookmarkId toId(UUID userId, UUID bookId) {
         return new BookmarkId(userId, bookId);
     }
@@ -67,16 +72,16 @@ public class BookmarkServiceImplTest {
     void addBookmark_successfullyAddsAndPublishesEvent() {
         Bookmark bookmark = entity();
         when(repository.existsById(toId(bookmark.getUserId(), bookmark.getBookId()))).thenReturn(false);
-        when(repository.save(bookmark)).thenReturn(bookmark);
+        when(repository.save(any(Bookmark.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        BookmarkResponse response = service.addBookmark(bookmark);
+        BookmarkResponse response = service.addBookmark(bookmark.getUserId(), request(bookmark));
 
         assertNotNull(response);
         assertEquals(bookmark.getUserId(), response.userId());
         assertEquals(bookmark.getBookId(), response.bookId());
         assertEquals(bookmark.getPageNumber(), response.pageNumber());
 
-        verify(repository).save(bookmark);
+        verify(repository).save(any(Bookmark.class));
 
         ArgumentCaptor<BookmarkAddedEvent> eventCaptor = ArgumentCaptor.forClass(BookmarkAddedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
@@ -90,7 +95,7 @@ public class BookmarkServiceImplTest {
         Bookmark bookmark = entity();
         when(repository.existsById(toId(bookmark.getUserId(), bookmark.getBookId()))).thenReturn(true);
 
-        assertThrows(DuplicateException.class, () -> service.addBookmark(bookmark));
+        assertThrows(DuplicateException.class, () -> service.addBookmark(bookmark.getUserId(), request(bookmark)));
         verify(repository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());
     }

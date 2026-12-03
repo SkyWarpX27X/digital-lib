@@ -4,6 +4,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fictionallibrary.digital_lib.bookmark.*;
+import ua.fictionallibrary.digital_lib.bookmark.dto.BookmarkRequest;
 import ua.fictionallibrary.digital_lib.bookmark.dto.BookmarkResponse;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.starter.exception.DuplicateException;
@@ -35,7 +36,7 @@ public class BookmarkServiceImpl implements BookmarkService {
     public List<BookmarkResponse> getUserBookmarks(UUID userId) {
         List<Bookmark> bookmarks = repository.findByUserId(userId);
         Map<UUID, String> names = digitizedBookService
-                .getDigitizedBooks(bookmarks.stream().map(Bookmark::getBookId).toList(), false).stream()
+                .getDigitizedBooks(bookmarks.stream().map(Bookmark::getBookId).toList(), null).stream()
                 .collect(Collectors.toMap(DigitizedBookResponse::id, DigitizedBookResponse::name));
         return bookmarks.stream()
                 .filter(b -> names.containsKey(b.getBookId()))
@@ -51,7 +52,8 @@ public class BookmarkServiceImpl implements BookmarkService {
 
     @Override
     @Transactional
-    public BookmarkResponse addBookmark(Bookmark bookmark) {
+    public BookmarkResponse addBookmark(UUID userId, BookmarkRequest request) {
+        Bookmark bookmark = new Bookmark(userId, request.bookId(), request.pageNumber());
         if (repository.existsById(toId(bookmark.getUserId(), bookmark.getBookId())))
             throw new DuplicateException("User " + bookmark.getUserId() + "'s bookmark for book "
                     + bookmark.getBookId() + " already exists." );

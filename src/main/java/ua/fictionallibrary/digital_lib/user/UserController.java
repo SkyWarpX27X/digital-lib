@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -45,17 +46,13 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN') || #userRequest.role().name() == 'READER'")
     public ResponseEntity<UserResponse> createUser(@Validated(OnCreate.class) @RequestBody UserRequest userRequest,
                                                    Authentication auth) {
-        User user = toEntity(userRequest);
-        if (!isAdmin(auth)) {
-            user.setRole(UserRole.READER);
-            user.setActive(true);
-        }
-        final var response = userService.addUser(user);
+        final var response = userService.addUser(userRequest, isAdmin(auth));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(response.id()).toUri();
         return ResponseEntity.created(location).body(response);
     }
 
     @GetMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasRole('ADMIN') or @userAccess.isSelf(#id, authentication)")
     @Operation(summary = "Отримати користувача за ID", description = "Повертає повні не конфіденційні дані користувача. Доступно адміністратору або самому користувачу")
     @ApiResponse(responseCode = "200", description = "Користувача знайдено")
@@ -67,6 +64,7 @@ public class UserController {
     }
 
     @GetMapping
+    @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Отримати список всіх користувачів")
     @ApiResponse(responseCode = "200", description = "Список книг успішно отримано")
     public ResponseEntity<List<UserResponse>> getUsers() {
@@ -75,6 +73,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     @PreAuthorize("hasRole('ADMIN') or @userAccess.isSelf(#id, authentication)")
     @Operation(summary = "Оновити дані користувача",
             description = "Роль і статус активності змінюються лише адміністратором; для інших користувачів ці поля ігноруються")
@@ -85,11 +84,12 @@ public class UserController {
     @ApiResponse(responseCode = "422", description = "Адміністратор не може деактивувати сам себе", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<UserResponse> updateUser(@PathVariable UUID id, @Validated(OnUpdate.class) @RequestBody UserRequest userRequest,
                                                    @AuthenticationPrincipal(expression = "id") UUID actorId, Authentication auth) {
-        final var response = userService.updateUser(id, toEntity(userRequest), actorId, isAdmin(auth));
+        final var response = userService.updateUser(id, userRequest, actorId, isAdmin(auth));
         return ResponseEntity.ok(response);
     }
 
     @PatchMapping("/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Змінити роль або статус активності користувача",
             description = "Тільки для адміністратора. Пароль та інші дані не змінюються; відсутні поля лишаються без змін")
     @ApiResponse(responseCode = "200", description = "Користувача успішно оновлено")
@@ -104,10 +104,5 @@ public class UserController {
 
     private static boolean isAdmin(Authentication auth) {
         return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-    }
-
-    private User toEntity(UserRequest request) {
-        return new User(request.username(), request.password(), request.name(), request.surname(),
-                request.patronymic(), request.role(), request.isActive());
     }
 }

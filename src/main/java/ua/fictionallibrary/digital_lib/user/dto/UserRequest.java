@@ -2,6 +2,7 @@ package ua.fictionallibrary.digital_lib.user.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.NonNull;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 
 
@@ -25,5 +26,9 @@ public record UserRequest(
 
         boolean isActive
 ) {
-
+    @Override
+    public @NonNull String toString() {
+        return "UserRequest[username=" + username + ", password=***, name=" + name + ", surname=" + surname
+                + ", patronymic=" + patronymic + ", role=" + role + ", isActive=" + isActive + "]";
+    }
 }

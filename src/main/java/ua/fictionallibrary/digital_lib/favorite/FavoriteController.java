@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -11,7 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
 import ua.fictionallibrary.digital_lib.security.AppUserDetails;
-import ua.fictionallibrary.digital_lib.user.LibraryCardService;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 
 import java.util.List;
 import java.util.UUID;
@@ -19,20 +20,19 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/favorites")
 @Tag(name = "Улюблене", description = "Улюблені оцифровані книги поточного читача")
+@SecurityRequirement(name = "bearerAuth")
 public class FavoriteController {
     private final FavoriteService service;
-    private final LibraryCardService libraryCardService;
 
-    public FavoriteController(FavoriteService service, LibraryCardService libraryCardService) {
+    public FavoriteController(FavoriteService service) {
         this.service = service;
-        this.libraryCardService = libraryCardService;
     }
 
     @GetMapping
     @Operation(summary = "Отримати улюблені книги поточного читача")
     @ApiResponse(responseCode = "200", description = "Список улюблених книг успішно отримано")
     public ResponseEntity<List<DigitizedBookResponse>> getFavorites(@AuthenticationPrincipal AppUserDetails user) {
-        return ResponseEntity.ok(service.getFavorites(user.getId(), libraryCardService.exists(user.getId())));
+        return ResponseEntity.ok(service.getFavorites(Viewer.of(user)));
     }
 
     @PutMapping("/{bookId}")

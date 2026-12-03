@@ -24,10 +24,10 @@ import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookResponse;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.starter.exception.DuplicateException;
 import ua.fictionallibrary.digital_lib.user.LibraryCardService;
-import ua.fictionallibrary.digital_lib.user.User;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 import ua.fictionallibrary.digital_lib.user.UserService;
 import ua.fictionallibrary.digital_lib.user.dto.LibraryCardRequest;
+import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.io.IOException;
@@ -247,7 +247,7 @@ public class AuditLogIT extends AbstractFlowIT {
     void addUser_auditsSuccessfully() {
         String admin = loginAs(UserRole.ADMIN);
         String newUsername = "new_user_" + UUID.randomUUID().toString().substring(0, 8);
-        UserResponse response = userService.addUser(newUser(newUsername, "S3cretPwd!", UserRole.READER));
+        UserResponse response = userService.addUser(newUser(newUsername, "S3cretPwd!", UserRole.READER), true);
         assertThat(userService.existsByLogin(newUsername)).isTrue();
         Map<String, Object> row = oneRow();
         assertSuccess(row, admin, "UserServiceImpl.addUser(..)");
@@ -259,7 +259,7 @@ public class AuditLogIT extends AbstractFlowIT {
     void addUser_rawPasswordIsNeverStored() {
         loginAs(UserRole.ADMIN);
         String newUsername = "new_user_" + UUID.randomUUID().toString().substring(0, 8);
-        userService.addUser(newUser(newUsername, "S3cretPwd!", UserRole.READER));
+        userService.addUser(newUser(newUsername, "S3cretPwd!", UserRole.READER), true);
         Map<String, Object> row = oneRow();
         assertThat((String) row.get("args")).doesNotContain("S3cretPwd!");
         assertThat((String) row.get("result")).doesNotContain("S3cretPwd!");
@@ -308,7 +308,7 @@ public class AuditLogIT extends AbstractFlowIT {
         String admin = loginAs(UserRole.ADMIN);
         String existing = createUser(UserRole.READER);
         assertThrows(DuplicateException.class, () -> userService.addUser(newUser(existing, "S3cretPwd!",
-                UserRole.READER)));
+                UserRole.READER), true));
         assertFailure(oneRow(), admin, "UserServiceImpl.addUser(..)", DuplicateException.class);
     }
 
@@ -456,8 +456,8 @@ public class AuditLogIT extends AbstractFlowIT {
                 "Albuquerque, NM, 403742", "Meth", "Cook");
     }
 
-    User newUser(String username, String rawPassword, UserRole role) {
-        return new User(username, rawPassword, "Jane", "Doe", "Andriivna", role, true);
+    UserRequest newUser(String username, String rawPassword, UserRole role) {
+        return new UserRequest(username, rawPassword, "Jane", "Doe", "Andriivna", role, true);
     }
 
     PhysicalBookResponse savePhysicalBook(String name) {

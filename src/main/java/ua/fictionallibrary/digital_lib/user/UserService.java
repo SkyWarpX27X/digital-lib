@@ -1,5 +1,6 @@
 package ua.fictionallibrary.digital_lib.user;
 
+import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.util.List;
@@ -9,8 +10,8 @@ public interface UserService {
 
     UserResponse getUser(UUID userId);
     List<UserResponse> getAllUsers();
-    UserResponse addUser(User user);
-    UserResponse updateUser(UUID userId, User user, UUID actorId, boolean byAdmin);
+    UserResponse addUser(UserRequest request, boolean byAdmin);
+    UserResponse updateUser(UUID userId, UserRequest request, UUID actorId, boolean byAdmin);
     UserResponse updateRoleAndStatus(UUID userId, UserRole role, Boolean isActive, UUID actorId);
     void deleteUser(UUID userId);
     boolean existsById(UUID userId);

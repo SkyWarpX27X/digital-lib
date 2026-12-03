@@ -22,6 +22,10 @@ import ua.fictionallibrary.digital_lib.exception.InvalidUploadException;
 import ua.fictionallibrary.digital_lib.filestorage.FileStorageService;
 import ua.fictionallibrary.digital_lib.filestorage.FileValidator;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
+import ua.fictionallibrary.digital_lib.security.Viewer;
+import ua.fictionallibrary.digital_lib.user.LibraryCardService;
+import ua.fictionallibrary.digital_lib.user.UserRole;
+import org.springframework.security.access.AccessDeniedException;
 import ua.fictionallibrary.digital_lib.digitizedbook.BookDigitizedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookDeletedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
@@ -52,13 +56,18 @@ public class DigitizedBookServiceImplTest {
     FileValidator fileValidator;
     @Mock
     FileStorageService fileStorageService;
+    @Mock
+    LibraryCardService libraryCardService;
 
     DigitizedBookServiceImpl service;
+
+    private static final Viewer STAFF = new Viewer(UUID.randomUUID(), Set.of(UserRole.DIGITAL_ARCHIVE_DEPARTMENT));
 
     @BeforeEach
     void setUp() {
         TransactionSynchronizationManager.initSynchronization();
-        service = new DigitizedBookServiceImpl(repository, eventPublisher, authorService, fileValidator, fileStorageService);
+        service = new DigitizedBookServiceImpl(repository, eventPublisher, authorService, fileValidator, fileStorageService,
+                libraryCardService);
     }
 
     @AfterEach
@@ -209,7 +218,7 @@ public class DigitizedBookServiceImplTest {
         DigitizedBook book = entity();
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
-        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), false);
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
         assertNotNull(response);
         assertEquals(book.getId(), response.id());
         assertEquals("King Arthur in Cornwall", response.name());
@@ -232,7 +241,7 @@ public class DigitizedBookServiceImplTest {
         book.setCoverKey("digitized-books/abc/cover.jpg");
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
-        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), false);
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
         assertEquals("/api/v1/digitized-books/" + book.getId() + "/cover", response.coverUrl());
     }
@@ -243,7 +252,7 @@ public class DigitizedBookServiceImplTest {
         book.setCopyrighted(true);
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
-        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), false);
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
         assertFalse(response.canRead());
         assertNull(response.pdfUrl());
@@ -256,10 +265,69 @@ public class DigitizedBookServiceImplTest {
         book.setCopyrighted(true);
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
-        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), true);
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), STAFF);
 
         assertTrue(response.canRead());
         assertEquals("/api/v1/digitized-books/" + book.getId() + "/pdf", response.pdfUrl());
+    }
+
+    private DigitizedBook givenCopyrightedBook() {
+        DigitizedBook book = entity();
+        book.setCopyrighted(true);
+        when(repository.findById(book.getId())).thenReturn(Optional.of(book));
+        return book;
+    }
+
+    @Test
+    void getDigitizedBook_copyrighted_readerWithoutCard_cannotRead() {
+        DigitizedBook book = givenCopyrightedBook();
+        Viewer reader = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
+        when(libraryCardService.exists(reader.userId())).thenReturn(false);
+
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), reader);
+
+        assertFalse(response.canRead());
+        assertNull(response.pdfUrl());
+    }
+
+    @Test
+    void getDigitizedBook_copyrighted_readerWithCard_canRead() {
+        DigitizedBook book = givenCopyrightedBook();
+        Viewer reader = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
+        when(libraryCardService.exists(reader.userId())).thenReturn(true);
+
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), reader);
+
+        assertTrue(response.canRead());
+        assertNotNull(response.pdfUrl());
+    }
+
+    @Test
+    void getDigitizedBook_copyrighted_staffCanReadWithoutCard() {
+        DigitizedBook book = givenCopyrightedBook();
+
+        assertTrue(service.getDigitizedBook(book.getId(), STAFF).canRead());
+        verify(libraryCardService, never()).exists(any());
+    }
+
+    @Test
+    void getPdf_copyrighted_anonymousAndReaderWithoutCard_areDenied() {
+        DigitizedBook book = givenCopyrightedBook();
+        Viewer reader = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
+        when(libraryCardService.exists(reader.userId())).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> service.getPdf(book.getId(), null));
+        assertThrows(AccessDeniedException.class, () -> service.getPdf(book.getId(), reader));
+        verify(fileStorageService, never()).load(any());
+    }
+
+    @Test
+    void getPdf_copyrighted_staffGetsFile() {
+        DigitizedBook book = givenCopyrightedBook();
+        book.setPdfKey("digitized-books/abc/book.pdf");
+
+        assertEquals("application/pdf", service.getPdf(book.getId(), STAFF).contentType());
+        verify(fileStorageService).load("digitized-books/abc/book.pdf");
     }
 
     @Test
@@ -267,7 +335,7 @@ public class DigitizedBookServiceImplTest {
         DigitizedBook book = entity();
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
-        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), false);
+        DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
         assertTrue(response.canRead());
         assertNotNull(response.pdfUrl());
@@ -277,7 +345,7 @@ public class DigitizedBookServiceImplTest {
     void getDigitizedBook_throwsOnUnknownBook(){
         when(repository.findById(any())).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.getDigitizedBook(UUID.randomUUID(), false));
+        assertThrows(DataNotFoundException.class, () -> service.getDigitizedBook(UUID.randomUUID(), null));
 
         verify(repository).findById(any());
     }
@@ -288,7 +356,7 @@ public class DigitizedBookServiceImplTest {
         DigitizedBook book2 = entity();
         when(repository.search(BookFilter.NONE)).thenReturn(List.of(book1, book2));
 
-        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, false);
+        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, null);
 
         assertNotNull(responses);
         assertEquals(2, responses.size());
@@ -304,7 +372,7 @@ public class DigitizedBookServiceImplTest {
     void getAllDigitizedBooks_returnsEmptyList() {
         when(repository.search(BookFilter.NONE)).thenReturn(List.of());
 
-        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, false);
+        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, null);
 
         assertNotNull(responses);
         assertTrue(responses.isEmpty());

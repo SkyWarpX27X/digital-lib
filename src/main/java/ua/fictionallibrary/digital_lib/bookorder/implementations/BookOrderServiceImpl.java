@@ -18,7 +18,10 @@ import ua.fictionallibrary.digital_lib.exception.LibraryCardNotFoundException;
 import ua.fictionallibrary.digital_lib.user.LibraryCardService;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBook;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookRepository;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import ua.fictionallibrary.digital_lib.user.User;
+import ua.fictionallibrary.digital_lib.user.UserRole;
+import org.springframework.security.access.AccessDeniedException;
 import ua.fictionallibrary.digital_lib.user.UserRepository;
 import ua.fictionallibrary.digital_lib.author.Author;
 
@@ -81,18 +84,39 @@ public class BookOrderServiceImpl implements BookOrderService {
     }
 
     @Override
-    public BookOrderResponse getBookOrder(UUID id) {
-        return bookOrderRepository.findById(id)
-                .map(this::toResponse)
+    public BookOrderResponse getBookOrder(UUID id, Viewer viewer) {
+        BookOrder order = bookOrderRepository.findById(id)
                 .orElseThrow(() -> new DataNotFoundException("Not found order with id " + id));
+        requireOwnerOrStaff(order, viewer);
+        return toResponse(order);
     }
 
     @Override
     @AuditAction
     public BookOrderResponse updateStatus(UUID id, UpdateStatusCommand command) {
-        BookOrder order = bookOrderRepository
-                .findById(id)
+        return applyStatus(findForUpdate(id), command);
+    }
+
+    @Override
+    @AuditAction
+    public BookOrderResponse updateStatus(UUID id, UpdateStatusCommand command, Viewer viewer) {
+        BookOrder order = findForUpdate(id);
+        requireOwnerOrStaff(order, viewer);
+        return applyStatus(order, command);
+    }
+
+    private BookOrder findForUpdate(UUID id) {
+        return bookOrderRepository.findById(id)
                 .orElseThrow(() -> new DataNotFoundException("Failed to update, not found order with id " + id));
+    }
+
+    private static void requireOwnerOrStaff(BookOrder order, Viewer viewer) {
+        boolean staff = viewer.has(UserRole.BOOK_DELIVERY_DEPARTMENT) || viewer.has(UserRole.ADMIN);
+        if (!staff && !order.getUser().getId().equals(viewer.userId()))
+            throw new AccessDeniedException("Reader can access only own orders");
+    }
+
+    private BookOrderResponse applyStatus(BookOrder order, UpdateStatusCommand command) {
         if (command.isOpen() && !order.isOpen())
             throw new InvalidOrderUpdateException("Closed order cannot be opened again");
         order.setOpen(command.isOpen());

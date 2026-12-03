@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -20,10 +21,11 @@ import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/v1/auth")
-@Tag(name = "Автентифікація", description = "Дані поточного користувача")
+@Tag(name = "Автентифікація", description = "Вхід у систему та дані поточного користувача")
 public class AuthController {
 
     @GetMapping("/me")
+    @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Отримати дані поточного користувача", description = "Повертає логін, ім'я та ролі власника токена")
     @ApiResponse(responseCode = "200", description = "Дані користувача успішно отримано")
     @ApiResponse(responseCode = "401", description = "Користувач не автентифікований", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))

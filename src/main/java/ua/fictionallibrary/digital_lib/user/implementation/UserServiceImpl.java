@@ -9,6 +9,7 @@ import ua.fictionallibrary.digital_lib.exception.SelfDeactivationException;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.starter.exception.DuplicateException;
 import ua.fictionallibrary.digital_lib.user.*;
+import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.util.List;
@@ -44,7 +45,12 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     @AuditAction
-    public UserResponse addUser(User user) {
+    public UserResponse addUser(UserRequest request, boolean byAdmin) {
+        User user = toEntity(request);
+        if (!byAdmin) {
+            user.setRole(UserRole.READER);
+            user.setActive(true);
+        }
         if (userRepository.existsByUsername(user.getUsername()))
             throw new DuplicateException("User with username " + user.getUsername() + " already exists");
         user.setPassword(passwordEncoder.encode(user.getPassword()));
@@ -58,7 +64,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     @AuditAction
-    public UserResponse updateUser(UUID userId, User user, UUID actorId, boolean byAdmin) {
+    public UserResponse updateUser(UUID userId, UserRequest request, UUID actorId, boolean byAdmin) {
+        User user = toEntity(request);
         User existing = userRepository.findById(userId)
                 .orElseThrow(() -> new DataNotFoundException("Can't update non-existent user " + userId));
         if (!existing.getUsername().equals(user.getUsername()) && userRepository.existsByUsername(user.getUsername()))
@@ -114,6 +121,11 @@ public class UserServiceImpl implements UserService {
         return userRepository.existsByUsername(login);
     }
 
+
+    private static User toEntity(UserRequest request) {
+        return new User(request.username(), request.password(), request.name(), request.surname(),
+                request.patronymic(), request.role(), request.isActive());
+    }
 
     private UserResponse toResponse(User entity) {
         return new UserResponse(entity.getId(), entity.getUsername(), entity.getName(), entity.getSurname(), entity.getPatronymic(), entity.getRole(), entity.isActive());

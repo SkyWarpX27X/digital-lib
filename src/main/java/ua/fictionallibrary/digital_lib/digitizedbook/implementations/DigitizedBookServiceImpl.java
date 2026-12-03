@@ -1,11 +1,13 @@
 package ua.fictionallibrary.digital_lib.digitizedbook.implementations;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -28,7 +30,10 @@ import ua.fictionallibrary.digital_lib.digitizedbook.dto.StoredFile;
 import ua.fictionallibrary.digital_lib.filestorage.FileStorageService;
 import ua.fictionallibrary.digital_lib.filestorage.FileValidator;
 import ua.fictionallibrary.digital_lib.filestorage.StoredObject;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
+import ua.fictionallibrary.digital_lib.user.LibraryCardService;
+import ua.fictionallibrary.digital_lib.user.UserRole;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,19 +60,23 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     private final AuthorService authorService;
     private final FileValidator fileValidator;
     private final FileStorageService fileStorageService;
+    private final LibraryCardService libraryCardService;
     private final Logger log = LoggerFactory.getLogger(DigitizedBookServiceImpl.class);
 
-    public DigitizedBookServiceImpl(DigitizedBookRepository repository, ApplicationEventPublisher publisher, AuthorService authorService, FileValidator fileValidator, FileStorageService fileStorageService) {
+    public DigitizedBookServiceImpl(DigitizedBookRepository repository, ApplicationEventPublisher publisher, AuthorService authorService, FileValidator fileValidator, FileStorageService fileStorageService,
+                                    LibraryCardService libraryCardService) {
         this.repository = repository;
         this.publisher = publisher;
         this.authorService = authorService;
         this.fileValidator = fileValidator;
         this.fileStorageService = fileStorageService;
+        this.libraryCardService = libraryCardService;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public DigitizedBookResponse getDigitizedBook(UUID id, boolean canReadCopyrighted) {
+    public DigitizedBookResponse getDigitizedBook(UUID id, @Nullable Viewer viewer) {
+        boolean canReadCopyrighted = canReadCopyrighted(viewer);
         return repository.findById(id)
                 .map(book -> toResponse(book, canReadCopyrighted))
                 .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
@@ -94,15 +103,17 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, boolean canReadCopyrighted) {
+    public List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, @Nullable Viewer viewer) {
+        boolean canReadCopyrighted = canReadCopyrighted(viewer);
         return repository.search(filter).stream().map(book -> toResponse(book, canReadCopyrighted)).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<DigitizedBookResponse> getDigitizedBooks(Collection<UUID> ids, boolean canReadCopyrighted) {
+    public List<DigitizedBookResponse> getDigitizedBooks(Collection<UUID> ids, @Nullable Viewer viewer) {
         if (ids.isEmpty())
             return List.of();
+        boolean canReadCopyrighted = canReadCopyrighted(viewer);
         return repository.findAllWithAuthorsByIdIn(ids).stream().map(book -> toResponse(book, canReadCopyrighted)).toList();
     }
 
@@ -204,9 +215,11 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     }
 
     @Override
-    public StoredFile getPdf(UUID id) {
+    public StoredFile getPdf(UUID id, @Nullable Viewer viewer) {
         DigitizedBook book = repository.findById(id)
                 .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
+        if (book.isCopyrighted() && !canReadCopyrighted(viewer))
+            throw new AccessDeniedException("Copyrighted book is available only to staff and readers with a library card");
         return new StoredFile(fileStorageService.load(book.getPdfKey()), "application/pdf");
     }
 
@@ -279,6 +292,11 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
         return new DigitizedBook(request.name(), authorService.findOrCreate(request.authors()), request.description(),
                 request.topic(), request.publishingYear(), request.language(), request.resourceType(),
                 request.isCopyrighted());
+    }
+
+    private boolean canReadCopyrighted(@Nullable Viewer viewer) {
+        if (viewer == null) return false;
+        return viewer.isStaff() || viewer.has(UserRole.READER) && libraryCardService.exists(viewer.userId());
     }
 
     private DigitizedBookResponse toResponse(DigitizedBook entity, boolean canReadCopyrighted) {

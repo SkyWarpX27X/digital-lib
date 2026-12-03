@@ -7,6 +7,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
+import ua.fictionallibrary.digital_lib.security.Viewer;
 import ua.fictionallibrary.digital_lib.author.Author;
 import ua.fictionallibrary.digital_lib.bookorder.BookOrderCreatedEvent;
 import ua.fictionallibrary.digital_lib.bookorder.BookOrderRepository;
@@ -130,5 +132,57 @@ class BookOrderServiceImplTest {
 
         UpdateStatusCommand reopen = new UpdateStatusCommand(true);
         assertThrows(InvalidOrderUpdateException.class, () -> service.updateStatus(orderId, reopen));
+    }
+
+    private UUID givenOrderOf(User owner) {
+        owner.setId(UUID.randomUUID());
+        UUID orderId = UUID.randomUUID();
+        when(repository.findById(orderId)).thenReturn(Optional.of(
+                new BookOrder(owner, "123@gmail.com", UUID.randomUUID(), true)));
+        return orderId;
+    }
+
+    @Test
+    void getBookOrder_readerOwnOrder_isAllowed() {
+        UUID orderId = givenOrderOf(user);
+
+        BookOrderResponse response = service.getBookOrder(orderId, new Viewer(user.getId(), Set.of(UserRole.READER)));
+        assertEquals(user.getId(), response.creatorId());
+    }
+
+    @Test
+    void getBookOrder_readerForeignOrder_isDenied() {
+        UUID orderId = givenOrderOf(user);
+
+        Viewer other = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
+        assertThrows(AccessDeniedException.class, () -> service.getBookOrder(orderId, other));
+    }
+
+    @Test
+    void getBookOrder_deliveryForeignOrder_isAllowed() {
+        UUID orderId = givenOrderOf(user);
+
+        Viewer delivery = new Viewer(UUID.randomUUID(), Set.of(UserRole.BOOK_DELIVERY_DEPARTMENT));
+        assertNotNull(service.getBookOrder(orderId, delivery));
+    }
+
+    @Test
+    void updateStatus_readerForeignOrder_isDeniedAndNotSaved() {
+        UUID orderId = givenOrderOf(user);
+
+        Viewer other = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
+        assertThrows(AccessDeniedException.class,
+                () -> service.updateStatus(orderId, new UpdateStatusCommand(false), other));
+        verify(repository, never()).save(any(BookOrder.class));
+    }
+
+    @Test
+    void updateStatus_readerOwnOrder_closesIt() {
+        UUID orderId = givenOrderOf(user);
+        when(repository.save(any(BookOrder.class))).thenAnswer(i -> i.getArgument(0));
+
+        BookOrderResponse response = service.updateStatus(orderId, new UpdateStatusCommand(false),
+                new Viewer(user.getId(), Set.of(UserRole.READER)));
+        assertFalse(response.isOpen());
     }
 }

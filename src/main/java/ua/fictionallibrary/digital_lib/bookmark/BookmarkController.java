@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/bookmark")
 @Tag(name = "Закладки", description = "Керування створенням, редагуванням, видаленням та отриманням закладок")
+@SecurityRequirement(name = "bearerAuth")
 public class BookmarkController {
     private final BookmarkService service;
 
@@ -39,7 +41,7 @@ public class BookmarkController {
     public ResponseEntity<BookmarkResponse> createBookmark(@Validated(OnCreate.class) @RequestBody BookmarkRequest request,
                                                            @AuthenticationPrincipal AppUserDetails user){
         UUID userId = user.getId();
-        BookmarkResponse response = service.addBookmark(new Bookmark(userId, request.bookId(), request.pageNumber()));
+        BookmarkResponse response = service.addBookmark(userId, request);
         UUID bookId = request.bookId();
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{userId}/{bookId}").buildAndExpand(userId, bookId).toUri();
         return ResponseEntity.created(location).body(response);
