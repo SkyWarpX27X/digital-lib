@@ -7,10 +7,11 @@ const LOW_CONFIDENCE = 0.6
 interface Props {
   /** cover already chosen in the form; without it the button asks for a file */
   file?: File | null
+  disabled?: boolean
   onSuggestion: (suggestion: BookMetadataSuggestion) => void
 }
 
-export default function AnalyzeCoverButton({ file, onSuggestion }: Props) {
+export default function AnalyzeCoverButton({ file, disabled, onSuggestion }: Props) {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<CoverAnalysis>()
   const [error, setError] = useState<string>()
@@ -31,19 +32,20 @@ export default function AnalyzeCoverButton({ file, onSuggestion }: Props) {
     }
   }
 
-  const label = loading ? 'Розпізнаю…' : '✨ Розпізнати з обкладинки'
+  const busy = loading || disabled
+  const label = loading ? 'Розпізнаю…' : 'Розпізнати з обкладинки'
   const confidence = result?.suggestion.confidence
 
   return (
     <div className="field">
       {file ? (
-        <button className="btn btn--secondary" type="button" disabled={loading} onClick={() => analyze(file)}>
+        <button className="btn btn--secondary" type="button" disabled={busy} onClick={() => analyze(file)}>
           {label}
         </button>
       ) : (
-        <label className="btn btn--secondary" aria-disabled={loading}>
+        <label className="btn btn--secondary" aria-disabled={busy}>
           {label}
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={loading}
+          <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy}
                  onChange={e => {
                    const image = e.target.files?.[0]
                    e.target.value = '' // allow choosing the same file again

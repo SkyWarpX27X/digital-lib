@@ -87,16 +87,16 @@ export default function DigitizedBooksPage() {
             <th>Рік публікації</th>
             <th>Мова</th>
             <th>Авторське право</th>
-            <th className="table__actions">Дії</th>
+            {canEdit && <th className="table__actions">Дії</th>}
           </tr>
           </thead>
           <tbody>
           {visible.map(book => (
-            <tr key={book.id}>
+            <tr key={book.id} className="table__row-link">
               <td>
                 <div className="book-cell">
                   <BookCover id={book.id} name={book.name} authors={book.authors} coverUrl={book.coverUrl} />
-                  <span className="table__primary">{book.name}</span>
+                  <Link className="table__primary table__link" to={`/digitized-books/${book.id}`}>{book.name}</Link>
                 </div>
               </td>
               <td>{book.authors.join(', ')}</td>
@@ -104,18 +104,19 @@ export default function DigitizedBooksPage() {
               <td>{book.publishingYear}</td>
               <td>{book.language}</td>
               <td><CopyrightBadge copyrighted={book.isCopyrighted} /></td>
-              <td className="table__actions">
-                <Link className="icon-btn" to={`/digitized-books/${book.id}`} aria-label={`Переглянути «${book.name}»`}>👁</Link>
-                {canEdit && <Link className="icon-btn" to={`/digitized-books/${book.id}/edit`}
-                                  aria-label={`Редагувати «${book.name}»`}>✎</Link>}
-                {canDelete && <button className="icon-btn icon-btn--danger" type="button" onClick={() => handleDelete(book)}
-                                      aria-label={`Видалити «${book.name}»`}>🗑</button>}
-              </td>
+              {canEdit && (
+                <td className="table__actions">
+                  <Link className="icon-btn" to={`/digitized-books/${book.id}/edit`}
+                        aria-label={`Редагувати «${book.name}»`}>✎</Link>
+                  {canDelete && <button className="icon-btn icon-btn--danger" type="button" onClick={() => handleDelete(book)}
+                                        aria-label={`Видалити «${book.name}»`}>🗑</button>}
+                </td>
+              )}
             </tr>
           ))}
           {books && visible.length === 0 && (
             <tr className="table__empty">
-              <td colSpan={7}>Книги відсутні</td>
+              <td colSpan={canEdit ? 7 : 6}>Книги відсутні</td>
             </tr>
           )}
           </tbody>

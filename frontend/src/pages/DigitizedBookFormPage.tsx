@@ -66,6 +66,9 @@ export default function DigitizedBookFormPage() {
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
   // fields filled from the cover analysis, marked until the first edit
   const [aiFields, setAiFields] = useState<Set<string>>(new Set())
+  // physical-book fields are read-only on creation until the user unlocks them
+  const [unlocked, setUnlocked] = useState(false)
+  const locked = creating && !unlocked
 
   useEffect(() => {
     if (!cover) return
@@ -150,7 +153,7 @@ export default function DigitizedBookFormPage() {
   const text = (field: Field, label: string) => (
     <div className="field">
       <label className="field__label" htmlFor={field}>{label} {aiBadge(field)}</label>
-      <input id={field} name={field} className={inputClass(field)} value={form[field]}
+      <input id={field} name={field} className={inputClass(field)} value={form[field]} disabled={locked}
              inputMode={field === 'publishingYear' ? 'numeric' : undefined}
              onChange={(e: ChangeEvent<HTMLInputElement>) => set({ [field]: e.target.value })} />
       {error(field)}
@@ -159,7 +162,7 @@ export default function DigitizedBookFormPage() {
   const select = (field: Field, label: string, options: string[]) => (
     <div className="field">
       <label className="field__label" htmlFor={field}>{label} {aiBadge(field)}</label>
-      <select id={field} name={field} className={inputClass(field)} value={form[field]}
+      <select id={field} name={field} className={inputClass(field)} value={form[field]} disabled={locked}
               onChange={e => set({ [field]: e.target.value })}>
         <option value="">Оберіть…</option>
         {/* keep an existing value that isn't in the list selectable */}
@@ -180,8 +183,6 @@ export default function DigitizedBookFormPage() {
         <div className="form-card__body">
           {formError && <div className="alert alert--error" role="alert">{formError}</div>}
 
-          {creating && <AnalyzeCoverButton file={cover} onSuggestion={applySuggestion} />}
-
           {creating && (
             <div className="field">
               <label className="field__label" htmlFor="physicalBookId">Фізична книга</label>
@@ -194,16 +195,30 @@ export default function DigitizedBookFormPage() {
               </select>
               {error('physicalBookId')}
               <p className="field__hint">
-                Показано книги, які ще не оцифровані. Дані нижче підставляються з обраної книги, їх можна змінити.
+                Показано книги, які ще не оцифровані. Дані нижче підставляються з обраної книги.
               </p>
             </div>
           )}
 
           <h2 className="form-section">Дані книги</h2>
+          {creating && (
+            <>
+              <div className="field">
+                <label className="switch">
+                  <input type="checkbox" checked={unlocked} onChange={e => setUnlocked(e.target.checked)} />
+                  Змінити дані фізичної книги
+                </label>
+                <p className="field__hint">
+                  Поля нижче заповнюються з обраної фізичної книги. Увімкніть, щоб редагувати їх або розпізнати з обкладинки.
+                </p>
+              </div>
+              <AnalyzeCoverButton file={cover} disabled={locked} onSuggestion={applySuggestion} />
+            </>
+          )}
           {text('name', 'Назва')}
           <div className="field">
             <label className="field__label" htmlFor="authors">Автори {aiBadge('authors')}</label>
-            <input id="authors" className={inputClass('authors')} value={form.authors}
+            <input id="authors" className={inputClass('authors')} value={form.authors} disabled={locked}
                    onChange={e => set({ authors: e.target.value })} />
             {error('authors')}
             <p className="field__hint">Якщо авторів кілька, перелічіть їх через кому.</p>
