@@ -114,6 +114,10 @@ tasks.register<Test>("integrationTest") {
 	shouldRunAfter(tasks.test)
 }
 
+springBoot {
+	buildInfo()
+}
+
 tasks.bootJar {
 	archiveFileName = "app.jar"
 }

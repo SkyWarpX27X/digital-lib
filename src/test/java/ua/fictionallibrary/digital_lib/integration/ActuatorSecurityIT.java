@@ -42,7 +42,11 @@ public class ActuatorSecurityIT extends AbstractIT {
 
     @Test
     void info_anonymous_shouldReturn200() throws Exception {
-        mockMvc.perform(get("/actuator/info")).andExpect(status().isOk());
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.app.name").value("Digital library"))
+                .andExpect(jsonPath("$.build.version").exists())
+                .andExpect(jsonPath("$.java").doesNotExist());
     }
 
     @Test
