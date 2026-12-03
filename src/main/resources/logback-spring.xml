@@ -2,7 +2,7 @@
 <configuration>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <pattern>%d{ISO8601} %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{ISO8601} %-5level [%X{requestId:-}] [%X{userId:-}] %logger{36} - %msg%n</pattern>
         </encoder>
     </appender>
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
@@ -14,7 +14,8 @@
             <totalSizeCap>5GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
-            <pattern>%d{ISO8601} %-5level %logger{36} - %msg%n</pattern>
+            <pattern>%d{ISO8601} %-5level [%X{requestId:-}] [%X{userId:-}] %logger{36} - %msg%n</pattern>
+            <charset>UTF-8</charset>
         </encoder>
     </appender>
     <root level="INFO">

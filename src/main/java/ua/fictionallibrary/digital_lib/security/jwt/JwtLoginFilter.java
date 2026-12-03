@@ -21,6 +21,9 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import org.slf4j.MDC;
+import ua.fictionallibrary.digital_lib.common.RequestIdFilter;
+import ua.fictionallibrary.digital_lib.security.AppUserDetails;
 import ua.fictionallibrary.digital_lib.security.AuthResponse;
 import ua.fictionallibrary.digital_lib.security.LoginUserRequest;
 
@@ -67,12 +70,14 @@ public class JwtLoginFilter extends UsernamePasswordAuthenticationFilter {
     protected void successfulAuthentication(HttpServletRequest request,
                                             HttpServletResponse response,
                                             FilterChain chain,
-                                            Authentication authResult) throws IOException, ServletException {
+                                            Authentication authResult) throws IOException {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authResult);
         SecurityContextHolder.setContext(context);
 
         UserDetails userDetails = (UserDetails) authResult.getPrincipal();
+        if (userDetails instanceof AppUserDetails appUser)
+            MDC.put(RequestIdFilter.MDC_USER_ID, appUser.getId().toString());
         String token = jwtService.generateToken(userDetails);
         long expiresInSeconds = jwtService.getExpirationInSeconds();
         AuthResponse authResponse = new AuthResponse(token, "Bearer", expiresInSeconds);

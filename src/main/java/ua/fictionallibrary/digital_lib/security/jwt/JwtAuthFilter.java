@@ -7,6 +7,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import ua.fictionallibrary.digital_lib.common.RequestIdFilter;
+import ua.fictionallibrary.digital_lib.security.AppUserDetails;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -56,6 +59,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                             userDetails, null, userDetails.getAuthorities());
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
+                    if (userDetails instanceof AppUserDetails appUser)
+                        MDC.put(RequestIdFilter.MDC_USER_ID, appUser.getId().toString());
                     log.debug("Authenticated '{}' with authorities {} for {} {}",
                             username, userDetails.getAuthorities(), request.getMethod(), request.getRequestURI());
                 } else {
