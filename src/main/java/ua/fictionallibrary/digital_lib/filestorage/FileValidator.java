@@ -1,8 +1,10 @@
 package ua.fictionallibrary.digital_lib.filestorage;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.stereotype.Component;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MultipartFile;
 import ua.fictionallibrary.digital_lib.exception.InvalidUploadException;
 
@@ -16,7 +18,10 @@ import java.util.Iterator;
 
 @Component
 public class FileValidator {
-    private static final double TOLERANCE = 0.02;
+    static final double TOLERANCE = 0.1;
+
+    @Value("${app.analysis.max-file-size}")
+    private DataSize maxCoverSize;
 
     public void validatePdf(MultipartFile file) {
         if (file.isEmpty())
@@ -41,6 +46,14 @@ public class FileValidator {
     }
 
     public String validateCoverImage(MultipartFile file) {
+        if (file == null || file.isEmpty())
+            throw new InvalidUploadException("Cover image is required");
+
+        if (file.getSize() > maxCoverSize.toBytes()) {
+            throw new InvalidUploadException(
+                    "Cover image exceeds maximum size of " + maxCoverSize.toMegabytes() + "MB"
+            );
+        }
         try (ImageInputStream in = ImageIO.createImageInputStream(file.getInputStream())) {
             Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
             if (!readers.hasNext())
@@ -49,15 +62,19 @@ public class FileValidator {
             try {
                 reader.setInput(in);
                 String format = reader.getFormatName().toLowerCase();
-                if (!format.equals("jpeg") && !format.equals("png"))
-                    throw new InvalidUploadException("Cover format must be JPEG or PNG");
+                if (!format.equals("jpeg") && !format.equals("png") && !format.equals("webp"))
+                    throw new InvalidUploadException("Cover format must be JPEG, PNG or WEBP.");
 
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 if (Math.abs(width * 3.0 - height * 2.0) / (height * 2.0) > TOLERANCE)
                     throw new InvalidUploadException("Cover must have a 2:3 aspect ratio");
 
-                return format.equals("png") ? "image/png" : "image/jpeg";
+                return switch (format) {
+                    case "png" -> "image/png";
+                    case "webp" -> "image/webp";
+                    default -> "image/jpeg";
+                };
             }
             finally {
                 reader.dispose();

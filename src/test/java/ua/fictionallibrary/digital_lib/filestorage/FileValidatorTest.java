@@ -1,10 +1,13 @@
 package ua.fictionallibrary.digital_lib.filestorage;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.util.unit.DataSize;
 import ua.fictionallibrary.digital_lib.exception.InvalidUploadException;
 import ua.fictionallibrary.digital_lib.integration.TestFiles;
 
@@ -19,6 +22,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class FileValidatorTest {
 
     private final FileValidator validator = new FileValidator();
+
+    @BeforeEach
+    void injectMaxCoverSize() {
+        ReflectionTestUtils.setField(validator, "maxCoverSize", DataSize.ofMegabytes(5));
+    }
 
     private static MockMultipartFile file(byte[] content) {
         return new MockMultipartFile("file", "upload", "application/octet-stream", content);
@@ -84,15 +92,31 @@ class FileValidatorTest {
         assertEquals("image/jpeg", validator.validateCoverImage(file(image(400, 600, "jpg"))));
     }
 
-    @ParameterizedTest
-    @CsvSource({"200, 303", "202, 300"})
-    void coverWithinToleranceAccepted(int width, int height) throws IOException {
-        assertEquals("image/png", validator.validateCoverImage(file(image(width, height, "png"))));
+    @Test
+    void exactRatioCoverAccepted() throws IOException {
+        assertEquals("image/png", validator.validateCoverImage(file(image(200, 300, "png"))));
     }
 
     @ParameterizedTest
-    @CsvSource({"200, 310", "300, 300", "300, 200"})
-    void coverWithWrongRatioRejected(int width, int height) throws IOException {
+    @CsvSource({"300, 300", "300, 200", "100, 300"})
+    void grosslyWrongRatioRejected(int width, int height) throws IOException {
+        byte[] content = image(width, height, "png");
+        assertRejected("Cover must have a 2:3 aspect ratio", () -> validator.validateCoverImage(file(content)));
+    }
+
+    @Test
+    void widthWithinConfiguredToleranceAccepted() throws IOException {
+        int height = 300;
+        double idealWidth = height * 2.0 / 3.0;
+        int width = (int) Math.floor(idealWidth * (1 + FileValidator.TOLERANCE));
+        assertEquals("image/png", validator.validateCoverImage(file(image(width, height, "png"))));
+    }
+
+    @Test
+    void widthBeyondConfiguredToleranceRejected() throws IOException {
+        int height = 300;
+        double idealWidth = height * 2.0 / 3.0;
+        int width = (int) Math.ceil(idealWidth * (1 + FileValidator.TOLERANCE)) + 2; // clear of rounding noise
         byte[] content = image(width, height, "png");
         assertRejected("Cover must have a 2:3 aspect ratio", () -> validator.validateCoverImage(file(content)));
     }
@@ -100,7 +124,7 @@ class FileValidatorTest {
     @Test
     void gifCoverRejected() throws IOException {
         byte[] content = image(200, 300, "gif");
-        assertRejected("Cover format must be JPEG or PNG", () -> validator.validateCoverImage(file(content)));
+        assertRejected("Cover format must be JPEG, PNG or WEBP.", () -> validator.validateCoverImage(file(content)));
     }
 
     @Test

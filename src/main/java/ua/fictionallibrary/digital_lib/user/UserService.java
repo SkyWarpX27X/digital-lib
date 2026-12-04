@@ -4,6 +4,8 @@ import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public interface UserService {
@@ -16,4 +18,5 @@ public interface UserService {
     void deleteUser(UUID userId);
     boolean existsById(UUID userId);
     boolean existsByLogin(String login);
+    Map<UUID, String> getUsernames(Set<UUID> userIds);
 }

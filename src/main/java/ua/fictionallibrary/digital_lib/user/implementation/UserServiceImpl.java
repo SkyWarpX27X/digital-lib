@@ -13,7 +13,10 @@ import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -121,6 +124,12 @@ public class UserServiceImpl implements UserService {
         return userRepository.existsByUsername(login);
     }
 
+    @Override
+    public Map<UUID, String> getUsernames(Set<UUID> ids) {
+        if (ids.isEmpty())
+            return Map.of();
+        return userRepository.findByIdIn(ids).stream().collect(Collectors.toMap(UsernameView::getId, UsernameView::getUsername));
+    }
 
     private static User toEntity(UserRequest request) {
         return new User(request.username(), request.password(), request.name(), request.surname(),
