@@ -7,6 +7,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -51,11 +53,11 @@ public class PhysicalBookController {
     }
 
     @GetMapping
-    @Operation(summary = "Отримати список фізичних книг",
-            description = "Усі параметри необов'язкові й поєднуються через «і». Без параметрів повертає всі книги")
-    @ApiResponse(responseCode = "200", description = "Список книг успішно отримано")
-    public ResponseEntity<List<PhysicalBookResponse>> getBooks(@ParameterObject BookFilter filter) {
-        return ResponseEntity.ok(service.getAllPhysicalBooks(filter));
+    @Operation(summary = "Отримати список фізичних книг")
+    @ApiResponse(responseCode = "200", description = "Сторінку книг успішно отримано")
+    @ApiResponse(responseCode = "400", description = "Сортування за непідтримуваним полем", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<PagedModel<PhysicalBookResponse>> getBooks(@ParameterObject BookFilter filter, @ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(service.getAllPhysicalBooks(filter, pageable)));
     }
 
     @PostMapping

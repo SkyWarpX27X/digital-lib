@@ -1,6 +1,8 @@
 package ua.fictionallibrary.digital_lib.digitizedbook;
 
 import org.jspecify.annotations.NullMarked;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
@@ -22,8 +24,7 @@ public interface DigitizedBookRepository extends JpaRepository<DigitizedBook, UU
     @Query("SELECT DISTINCT b FROM DigitizedBook b LEFT JOIN FETCH b.authors WHERE b.id = :digitizedBookId")
     Optional<DigitizedBook> findById(UUID digitizedBookId);
 
-    @Query("""
-            SELECT DISTINCT b FROM DigitizedBook b LEFT JOIN FETCH b.authors
+    String FILTER = """
             WHERE (:name IS NULL OR LOWER(b.name) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
               AND (:author IS NULL OR EXISTS (
                     SELECT 1 FROM DigitizedBook b2 JOIN b2.authors a
@@ -33,9 +34,11 @@ public interface DigitizedBookRepository extends JpaRepository<DigitizedBook, UU
               AND (:yearTo IS NULL OR b.publishingYear <= :yearTo)
               AND (:language IS NULL OR LOWER(b.language) LIKE LOWER(CONCAT('%', CAST(:language AS String), '%')))
               AND (:resourceType IS NULL OR b.resourceType = :resourceType)
-            """)
-    List<DigitizedBook> search(String name, String author, String topic, Year yearFrom, Year yearTo,
-                               String language, String resourceType);
+            """;
+
+    @Query(value = "SELECT b.id FROM DigitizedBook b " + FILTER, countQuery = "SELECT count(b) FROM DigitizedBook b " + FILTER)
+    Page<UUID> searchIds(String name, String author, String topic, Year yearFrom, Year yearTo,
+                         String language, String resourceType, Pageable pageable);
 
     @Query("SELECT DISTINCT b FROM DigitizedBook b LEFT JOIN FETCH b.authors WHERE b.id IN :ids")
     List<DigitizedBook> findAllWithAuthorsByIdIn(Collection<UUID> ids);
@@ -55,7 +58,8 @@ public interface DigitizedBookRepository extends JpaRepository<DigitizedBook, UU
     @Query("SELECT DISTINCT b.resourceType FROM DigitizedBook b ORDER BY b.resourceType")
     List<String> findDistinctResourceTypes();
 
-    default List<DigitizedBook> search(BookFilter f) {
-        return search(f.name(), f.author(), f.topic(), f.yearFrom(), f.yearTo(), f.language(), f.resourceType());
+    default Page<UUID> searchIds(BookFilter f, Pageable pageable) {
+        return searchIds(f.name(), f.author(), f.topic(), f.yearFrom(), f.yearTo(), f.language(), f.resourceType(),
+                pageable);
     }
 }

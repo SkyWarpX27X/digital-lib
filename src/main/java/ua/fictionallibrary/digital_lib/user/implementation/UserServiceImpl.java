@@ -1,6 +1,11 @@
 package ua.fictionallibrary.digital_lib.user.implementation;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import ua.fictionallibrary.digital_lib.common.PageRequests;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +17,6 @@ import ua.fictionallibrary.digital_lib.user.*;
 import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -41,8 +45,10 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserResponse> getAllUsers() {
-        return userRepository.findAll().stream().map(this::toResponse).toList();
+    public Page<UserResponse> getAllUsers(@Nullable UserRole role, @Nullable String q, Pageable pageable) {
+        Pageable sorted = PageRequests.sorted(pageable, Sort.by("surname", "name"),
+                Map.of("surname", "surname", "username", "username"));
+        return userRepository.search(role, (q == null || q.isBlank()) ? null : q.trim(), sorted).map(this::toResponse);
     }
 
     @Override

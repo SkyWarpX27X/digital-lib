@@ -1,11 +1,14 @@
 package ua.fictionallibrary.digital_lib.physicalbook;
 
 import org.jspecify.annotations.NullMarked;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 
 import java.time.Year;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,8 +23,7 @@ public interface PhysicalBookRepository extends JpaRepository<PhysicalBook, UUID
     @Query("SELECT DISTINCT b FROM PhysicalBook b LEFT JOIN FETCH b.authors WHERE b.id = :physicalBookId")
     Optional<PhysicalBook> findById(UUID physicalBookId);
 
-    @Query("""
-            SELECT DISTINCT b FROM PhysicalBook b LEFT JOIN FETCH b.authors
+    String FILTER = """
             WHERE (:name IS NULL OR LOWER(b.name) LIKE LOWER(CONCAT('%', CAST(:name AS String), '%')))
               AND (:author IS NULL OR EXISTS (
                     SELECT 1 FROM PhysicalBook b2 JOIN b2.authors a
@@ -31,9 +33,14 @@ public interface PhysicalBookRepository extends JpaRepository<PhysicalBook, UUID
               AND (:yearTo IS NULL OR b.publishingYear <= :yearTo)
               AND (:language IS NULL OR LOWER(b.language) LIKE LOWER(CONCAT('%', CAST(:language AS String), '%')))
               AND (:resourceType IS NULL OR b.resourceType = :resourceType)
-            """)
-    List<PhysicalBook> search(String name, String author, String topic, Year yearFrom, Year yearTo,
-                              String language, String resourceType);
+            """;
+
+    @Query(value = "SELECT b.id FROM PhysicalBook b " + FILTER, countQuery = "SELECT count(b) FROM PhysicalBook b " + FILTER)
+    Page<UUID> searchIds(String name, String author, String topic, Year yearFrom, Year yearTo,
+                         String language, String resourceType, Pageable pageable);
+
+    @Query("SELECT DISTINCT b FROM PhysicalBook b LEFT JOIN FETCH b.authors WHERE b.id IN :ids")
+    List<PhysicalBook> findAllWithAuthorsByIdIn(Collection<UUID> ids);
 
     @Query("SELECT DISTINCT b.topic FROM PhysicalBook b ORDER BY b.topic")
     List<String> findDistinctTopics();
@@ -44,7 +51,8 @@ public interface PhysicalBookRepository extends JpaRepository<PhysicalBook, UUID
     @Query("SELECT DISTINCT b.resourceType FROM PhysicalBook b ORDER BY b.resourceType")
     List<String> findDistinctResourceTypes();
 
-    default List<PhysicalBook> search(BookFilter f) {
-        return search(f.name(), f.author(), f.topic(), f.yearFrom(), f.yearTo(), f.language(), f.resourceType());
+    default Page<UUID> searchIds(BookFilter f, Pageable pageable) {
+        return searchIds(f.name(), f.author(), f.topic(), f.yearFrom(), f.yearTo(), f.language(), f.resourceType(),
+                pageable);
     }
 }

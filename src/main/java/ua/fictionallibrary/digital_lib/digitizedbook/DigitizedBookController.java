@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,7 +32,6 @@ import ua.fictionallibrary.digital_lib.security.AppUserDetails;
 import ua.fictionallibrary.digital_lib.security.Viewer;
 
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -88,12 +89,13 @@ public class DigitizedBookController {
     }
 
     @GetMapping
-    @Operation(summary = "Отримати список оцифрованих книг",
-            description = "Усі параметри необов'язкові. Без параметрів повертає всі книги")
-    @ApiResponse(responseCode = "200", description = "Список книг успішно отримано")
-    public ResponseEntity<List<DigitizedBookResponse>> getBooks(@ParameterObject BookFilter filter,
-                                                                @AuthenticationPrincipal AppUserDetails user) {
-        return ResponseEntity.ok(service.getAllDigitizedBooks(filter, Viewer.of(user)));
+    @Operation(summary = "Отримати список оцифрованих книг")
+    @ApiResponse(responseCode = "200", description = "Сторінку книг успішно отримано")
+    @ApiResponse(responseCode = "400", description = "Сортування за непідтримуваним полем", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<PagedModel<DigitizedBookResponse>> getBooks(@ParameterObject BookFilter filter,
+                                                                      @ParameterObject Pageable pageable,
+                                                                      @AuthenticationPrincipal AppUserDetails user) {
+        return ResponseEntity.ok(new PagedModel<>(service.getAllDigitizedBooks(filter, pageable, Viewer.of(user))));
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

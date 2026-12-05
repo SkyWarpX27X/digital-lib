@@ -1,6 +1,12 @@
 package ua.fictionallibrary.digital_lib.user.implementation;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import ua.fictionallibrary.digital_lib.common.PageRequests;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fictionallibrary.digital_lib.audit.AuditAction;
@@ -11,7 +17,6 @@ import ua.fictionallibrary.digital_lib.user.dto.LibraryCardOverviewResponse;
 import ua.fictionallibrary.digital_lib.user.dto.LibraryCardRequest;
 import ua.fictionallibrary.digital_lib.user.dto.LibraryCardResponse;
 
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -37,13 +42,16 @@ public class LibraryCardServiceImpl implements LibraryCardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LibraryCardOverviewResponse> getAllLibraryCards() {
-        return libraryCardRepository.findAllWithOwner().stream().map(card -> {
+    public Page<LibraryCardOverviewResponse> getAllLibraryCards(@Nullable String q, Pageable pageable) {
+        Pageable sorted = PageRequests.sorted(pageable, Sort.by("user.surname", "user.name"),
+                Map.of("surname", "user.surname"), "ownerId");
+        String query = (q == null || q.isBlank()) ? null : q.trim();
+        return libraryCardRepository.searchWithOwner(query, sorted).map(card -> {
             User owner = card.getUser();
             return new LibraryCardOverviewResponse(card.getOwnerId(), owner.getSurname(), owner.getName(),
                     owner.getPatronymic(), card.getEmail(), card.getBirthYear(), card.getLivingAddress(),
                     card.getWorkOrStudyAddress());
-        }).toList();
+        });
     }
 
     @Override

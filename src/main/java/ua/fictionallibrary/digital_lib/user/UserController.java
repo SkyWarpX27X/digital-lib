@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,7 +24,6 @@ import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserResponse;
 
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -65,11 +67,14 @@ public class UserController {
 
     @GetMapping
     @SecurityRequirement(name = "bearerAuth")
-    @Operation(summary = "Отримати список всіх користувачів")
-    @ApiResponse(responseCode = "200", description = "Список книг успішно отримано")
-    public ResponseEntity<List<UserResponse>> getUsers() {
-        final var response = userService.getAllUsers();
-        return ResponseEntity.ok(response);
+    @Operation(summary = "Отримати сторінку користувачів",
+            description = "Фільтри: role — роль, q — частина ПІБ або логіна без урахування регістру")
+    @ApiResponse(responseCode = "200", description = "Сторінку користувачів успішно отримано")
+    @ApiResponse(responseCode = "400", description = "Сортування за непідтримуваним полем", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<PagedModel<UserResponse>> getUsers(@RequestParam(required = false) UserRole role,
+                                                             @RequestParam(required = false) String q,
+                                                             @ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(userService.getAllUsers(role, q, pageable)));
     }
 
     @PutMapping("/{id}")

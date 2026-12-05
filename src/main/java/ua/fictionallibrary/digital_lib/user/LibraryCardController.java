@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,7 +22,6 @@ import ua.fictionallibrary.digital_lib.user.dto.LibraryCardRequest;
 import ua.fictionallibrary.digital_lib.user.dto.LibraryCardResponse;
 
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -36,11 +38,14 @@ public class LibraryCardController {
 
     @GetMapping("/library-cards")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Отримати всі картки читачів", description = "Повертає картки читачів разом із ПІБ власника, за прізвищем. Лише для адміністратора")
-    @ApiResponse(responseCode = "200", description = "Список карток успішно отримано")
+    @Operation(summary = "Отримати сторінку карток читачів", description = "Повертає картки читачів разом із ПІБ власника. "
+            + "q — частина ПІБ або пошти без урахування регістру. Лише для адміністратора")
+    @ApiResponse(responseCode = "200", description = "Сторінку карток успішно отримано")
+    @ApiResponse(responseCode = "400", description = "Сортування за непідтримуваним полем", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Переглядати всі картки може тільки адміністратор", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    public ResponseEntity<List<LibraryCardOverviewResponse>> getAllLibraryCards() {
-        return ResponseEntity.ok(libraryCardService.getAllLibraryCards());
+    public ResponseEntity<PagedModel<LibraryCardOverviewResponse>> getAllLibraryCards(
+            @RequestParam(required = false) String q, @ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(libraryCardService.getAllLibraryCards(q, pageable)));
     }
 
     @PostMapping("/users/{userId}/library-card")

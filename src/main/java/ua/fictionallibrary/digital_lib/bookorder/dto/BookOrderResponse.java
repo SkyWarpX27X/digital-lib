@@ -1,5 +1,6 @@
 package ua.fictionallibrary.digital_lib.bookorder.dto;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public record BookOrderResponse(
@@ -10,6 +11,7 @@ public record BookOrderResponse(
         UUID book,
         String bookName,
         String bookAuthors,
-        boolean isOpen
+        boolean isOpen,
+        Instant createdAt
 ) {
 }

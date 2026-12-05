@@ -3,6 +3,7 @@ package ua.fictionallibrary.digital_lib.bookorder;
 import jakarta.persistence.*;
 import ua.fictionallibrary.digital_lib.user.User;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -24,6 +25,8 @@ public class BookOrder {
     private String bookName;
     @Column
     private String bookAuthors;
+    @Column(updatable = false)
+    private Instant createdAt;
 
     public BookOrder() {}
 
@@ -32,6 +35,11 @@ public class BookOrder {
         this.emailForDeliver = emailForDeliver;
         this.bookId = bookId;
         this.isOpen = isOpen;
+        this.createdAt = Instant.now();
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public UUID getId() {

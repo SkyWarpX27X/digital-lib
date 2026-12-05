@@ -3,6 +3,8 @@ package ua.fictionallibrary.digital_lib.digitizedbook;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.multipart.MultipartFile;
 import ua.fictionallibrary.digital_lib.security.Viewer;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
@@ -18,7 +20,7 @@ import java.util.UUID;
 
 public interface DigitizedBookService {
     DigitizedBookResponse getDigitizedBook(UUID id, @Nullable Viewer viewer);
-    List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, @Nullable Viewer viewer);
+    Page<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, Pageable pageable, @Nullable Viewer viewer);
     List<DigitizedBookResponse> getDigitizedBooks(Collection<UUID> ids, @Nullable Viewer viewer);
     DigitizedBookResponse addDigitizedBook(DigitizedBookRequest request, UUID physicalBookId, MultipartFile pdf,
                                            MultipartFile cover);

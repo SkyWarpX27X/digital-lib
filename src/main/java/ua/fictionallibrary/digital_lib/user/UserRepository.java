@@ -1,6 +1,9 @@
 package ua.fictionallibrary.digital_lib.user;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -25,4 +28,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByUsername(String login);
 
     List<UsernameView> findByIdIn(Collection<UUID> ids);
+
+    String FILTER = """
+            WHERE (:role IS NULL OR u.role = :role)
+              AND (:q IS NULL OR LOWER(u.name) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%')) OR LOWER(u.surname) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%'))
+                   OR LOWER(u.patronymic) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%')) OR LOWER(u.username) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%')))
+            """;
+
+    @Query(value = "SELECT u FROM User u LEFT JOIN FETCH u.libraryCard " + FILTER,
+            countQuery = "SELECT count(u) FROM User u " + FILTER)
+    Page<User> search(@Nullable UserRole role, @Nullable String q, Pageable pageable);
 }

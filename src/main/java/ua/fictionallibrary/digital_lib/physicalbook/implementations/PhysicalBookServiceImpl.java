@@ -4,6 +4,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fictionallibrary.digital_lib.audit.AuditAction;
@@ -11,6 +14,7 @@ import ua.fictionallibrary.digital_lib.author.Author;
 import ua.fictionallibrary.digital_lib.author.AuthorService;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
+import ua.fictionallibrary.digital_lib.common.PageRequests;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookAddedEvent;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookRepository;
@@ -29,6 +33,8 @@ import java.util.stream.Collectors;
 @Service
 public class PhysicalBookServiceImpl implements PhysicalBookService {
     private static final String FILTER_OPTIONS_CACHE = "physical-book-filter-options";
+    private static final Sort DEFAULT_SORT = Sort.by("name");
+    private static final Map<String, String> SORTABLE = Map.of("name", "name", "publishingYear", "publishingYear");
 
     private final PhysicalBookRepository repository;
     private final ApplicationEventPublisher eventPublisher;
@@ -99,8 +105,8 @@ public class PhysicalBookServiceImpl implements PhysicalBookService {
     @Override
     @Transactional(readOnly = true)
     @CachePut(value = FILTER_OPTIONS_CACHE)
-    public BookFilterOptions refreshFilterOptions() {
-        return loadFilterOptions();
+    public void refreshFilterOptions() {
+        loadFilterOptions();
     }
 
     private BookFilterOptions loadFilterOptions() {
@@ -110,8 +116,9 @@ public class PhysicalBookServiceImpl implements PhysicalBookService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<PhysicalBookResponse> getAllPhysicalBooks(BookFilter filter) {
-        return repository.search(filter).stream().map(this::toResponse).toList();
+    public Page<PhysicalBookResponse> getAllPhysicalBooks(BookFilter filter, Pageable pageable) {
+        Page<UUID> ids = repository.searchIds(filter, PageRequests.sorted(pageable, DEFAULT_SORT, SORTABLE));
+        return PageRequests.loadInOrder(ids, repository::findAllWithAuthorsByIdIn, PhysicalBook::getId).map(this::toResponse);
     }
 
     @Override

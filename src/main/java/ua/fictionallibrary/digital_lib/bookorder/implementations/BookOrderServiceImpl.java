@@ -1,6 +1,12 @@
 package ua.fictionallibrary.digital_lib.bookorder.implementations;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import ua.fictionallibrary.digital_lib.common.PageRequests;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.fictionallibrary.digital_lib.audit.AuditAction;
@@ -74,8 +80,12 @@ public class BookOrderServiceImpl implements BookOrderService {
     }
 
     @Override
-    public List<BookOrderResponse> getBookOrders(boolean onlyOpen) {
-        return bookOrderRepository.findBooks(onlyOpen).stream().map(this::toResponse).toList();
+    @Transactional(readOnly = true)
+    public Page<BookOrderResponse> getBookOrders(boolean onlyOpen, @Nullable String q, Pageable pageable) {
+        Pageable sorted = PageRequests.sorted(pageable, Sort.by(Sort.Order.desc("createdAt").nullsLast()),
+                Map.of("createdAt", "createdAt", "bookName", "bookName"));
+        String query = (q == null || q.isBlank()) ? null : q.trim();
+        return bookOrderRepository.findBooks(onlyOpen, query, sorted).map(this::toResponse);
     }
 
     @Override
@@ -126,6 +136,7 @@ public class BookOrderServiceImpl implements BookOrderService {
     private BookOrderResponse toResponse(BookOrder order) {
         User user = order.getUser();
         return new BookOrderResponse(order.getId(), user.getId(), user.getName() + " " + user.getSurname(),
-                order.getEmailForDeliver(), order.getBookId(), order.getBookName(), order.getBookAuthors(), order.isOpen());
+                order.getEmailForDeliver(), order.getBookId(), order.getBookName(), order.getBookAuthors(), order.isOpen(),
+                order.getCreatedAt());
     }
 }

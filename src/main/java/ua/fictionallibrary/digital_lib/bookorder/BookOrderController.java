@@ -6,6 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -47,10 +50,14 @@ public class BookOrderController {
     }
 
     @GetMapping
-    @Operation(summary = "Отримати список всіх замовлень", description = "Отримати інформацію всіх замовлень з можливістю фільтрування за статусом відкритості")
-    @ApiResponse(responseCode = "200", description = "Список замовлень успішно отримано")
-    public ResponseEntity<List<BookOrderResponse>> getBookOrders(@RequestParam(defaultValue = "true") boolean onlyOpen){
-        return ResponseEntity.ok(service.getBookOrders(onlyOpen));
+    @Operation(summary = "Отримати сторінку замовлень", description = "onlyOpen — лише відкриті (за замовчуванням так); "
+            + "q — частина назви книги, авторів або імені замовника.")
+    @ApiResponse(responseCode = "200", description = "Сторінку замовлень успішно отримано")
+    @ApiResponse(responseCode = "400", description = "Сортування за непідтримуваним полем", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<PagedModel<BookOrderResponse>> getBookOrders(@RequestParam(defaultValue = "true") boolean onlyOpen,
+                                                                       @RequestParam(required = false) String q,
+                                                                       @ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(service.getBookOrders(onlyOpen, q, pageable)));
     }
 
     @GetMapping("/my")

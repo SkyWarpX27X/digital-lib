@@ -7,6 +7,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +21,7 @@ import ua.fictionallibrary.digital_lib.author.Author;
 import ua.fictionallibrary.digital_lib.author.AuthorService;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
+import ua.fictionallibrary.digital_lib.common.PageRequests;
 import ua.fictionallibrary.digital_lib.digitizedbook.BookDigitizedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookDeletedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBook;
@@ -45,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -52,6 +57,8 @@ import java.util.stream.Stream;
 
 @Service
 public class DigitizedBookServiceImpl implements DigitizedBookService {
+    private static final Sort DEFAULT_SORT = Sort.by("name");
+    private static final Map<String, String> SORTABLE = Map.of("name", "name", "publishingYear", "publishingYear");
     private static final String FILTER_OPTIONS_CACHE = "digitized-book-filter-options";
     private static final String STORAGE_PREFIX = "digitized-books/";
 
@@ -103,9 +110,11 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, @Nullable Viewer viewer) {
+    public Page<DigitizedBookResponse> getAllDigitizedBooks(BookFilter filter, Pageable pageable, @Nullable Viewer viewer) {
         boolean canReadCopyrighted = canReadCopyrighted(viewer);
-        return repository.search(filter).stream().map(book -> toResponse(book, canReadCopyrighted)).toList();
+        Page<UUID> ids = repository.searchIds(filter, PageRequests.sorted(pageable, DEFAULT_SORT, SORTABLE));
+        return PageRequests.loadInOrder(ids, repository::findAllWithAuthorsByIdIn, DigitizedBook::getId)
+                .map(book -> toResponse(book, canReadCopyrighted));
     }
 
     @Override

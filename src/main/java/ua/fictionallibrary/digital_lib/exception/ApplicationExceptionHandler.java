@@ -77,4 +77,14 @@ public class ApplicationExceptionHandler {
         problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
         return problemDetail;
     }
+
+    @ExceptionHandler(InvalidSortException.class)
+    public ProblemDetail handleInvalidSort(InvalidSortException e) {
+        log.warn("Invalid sort: {}", e.getMessage());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problemDetail.setTitle("Invalid sort");
+        problemDetail.setType(URI.create("urn:problem-type:validation-error"));
+        problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
+        return problemDetail;
+    }
 }
