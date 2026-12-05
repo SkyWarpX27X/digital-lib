@@ -1,6 +1,5 @@
 package ua.fictionallibrary.digital_lib.integration;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -26,14 +25,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@Disabled("Waiting for implementation")
 @Import(CoverAnalysisIT.StubChatModelConfig.class)
 class CoverAnalysisIT extends AbstractIT {
 
@@ -59,31 +55,28 @@ class CoverAnalysisIT extends AbstractIT {
         @Bean
         @Primary
         ChatModel stubChatModel() {
-            return new ChatModel() {
-                @Override
-                public ChatResponse call(Prompt prompt) {
-                    List<Media> images = prompt.getInstructions().stream()
-                            .filter(UserMessage.class::isInstance)
-                            .map(UserMessage.class::cast)
-                            .flatMap(message -> message.getMedia().stream())
-                            .filter(media -> "image".equals(media.getMimeType().getType()))
-                            .toList();
-                    if (images.size() != 1)
-                        throw new IllegalStateException("Expected exactly one image in the prompt, got " + images.size());
+            return prompt -> {
+                List<Media> images = prompt.getInstructions().stream()
+                        .filter(UserMessage.class::isInstance)
+                        .map(UserMessage.class::cast)
+                        .flatMap(message -> message.getMedia().stream())
+                        .filter(media -> "image".equals(media.getMimeType().getType()))
+                        .toList();
+                if (images.size() != 1)
+                    throw new IllegalStateException("Expected exactly one image in the prompt, got " + images.size());
 
-                    String image = new String(images.getFirst().getDataAsByteArray(), StandardCharsets.ISO_8859_1);
-                    if (image.endsWith(MODEL_ERROR))
-                        throw new RuntimeException("Gemini unavailable");
+                String image = new String(images.getFirst().getDataAsByteArray(), StandardCharsets.ISO_8859_1);
+                if (image.endsWith(MODEL_ERROR))
+                    throw new RuntimeException("Gemini unavailable");
 
-                    String answer = image.endsWith(INVALID_JSON) ? "not a json" : SUGGESTION_JSON;
-                    return new ChatResponse(List.of(new Generation(new AssistantMessage(answer))));
-                }
+                String answer = image.endsWith(INVALID_JSON) ? "not a json" : SUGGESTION_JSON;
+                return new ChatResponse(List.of(new Generation(new AssistantMessage(answer))));
             };
         }
     }
 
     @Test
-    void analyze_success_returnsSuggestionAndStoresRow() throws Exception {
+    void analyze_success_returnsSuggestionForCurrentUserAndStoresRow() throws Exception {
         String username = createUser(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
         UUID userId = userId(username);
 
@@ -100,7 +93,7 @@ class CoverAnalysisIT extends AbstractIT {
                 .andExpect(jsonPath("$.suggestion.resourceType").value("Книга"))
                 .andExpect(jsonPath("$.suggestion.confidence").value(0.9))
                 .andExpect(jsonPath("$.createdBy").value(userId.toString()))
-                .andExpect(jsonPath("$.createdByName").value(containsString("Doe")))
+                .andExpect(jsonPath("$.createdByName").value(username))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andReturn().getResponse().getContentAsString()
                 .transform(body -> objectMapper.readTree(body).get("id").asString());
@@ -109,16 +102,18 @@ class CoverAnalysisIT extends AbstractIT {
         assertThat(row).containsEntry("file_name", "title.png");
         assertThat(row).containsEntry("content_type", "image/png");
         assertThat(row).containsEntry("status", "SUCCESS");
-        assertThat((String) row.get("result")).contains("Тигролови");
+        assertThat(row).containsEntry("suggested_name", "Тигролови");
         assertThat(row).containsEntry("created_by", userId);
         assertThat(((Number) row.get("processing_ms")).longValue()).isGreaterThanOrEqualTo(0);
         assertThat(row.get("error_message")).isNull();
         assertThat(row.get("created_at")).isNotNull();
+        assertThat(jdbc.sql("SELECT suggested_authors FROM cover_analysis_suggested_authors WHERE analysis_id = :id")
+                .param("id", UUID.fromString(id)).query(String.class).list()).containsExactly("Іван Багряний");
     }
 
     @Test
     void analyze_modelThrows_returnsFallbackAndStoresError() throws Exception {
-        String id = analyzePng("title.png", MODEL_ERROR, asDigitalArchiveDepartment())
+        String id = analyzePng("title.png", MODEL_ERROR, asBookDeliveryDepartment())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FALLBACK"))
                 .andExpect(jsonPath("$.suggestion.authors").isEmpty())
@@ -134,20 +129,43 @@ class CoverAnalysisIT extends AbstractIT {
 
     @Test
     void analyze_invalidJson_returnsFallback() throws Exception {
-        analyzePng("title.png", INVALID_JSON, asDigitalArchiveDepartment())
+        analyzePng("title.png", INVALID_JSON, asAdmin())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FALLBACK"))
                 .andExpect(jsonPath("$.suggestion.authors").isEmpty());
     }
 
     @Test
-    void analyze_invalidFile_returns422AndStoresNothing() throws Exception {
+    void analyze_invalidFile_returns422ProblemDetailAndStoresNothing() throws Exception {
         mockMvc.perform(multipart(URL)
                         .file(new MockMultipartFile("file", "book.pdf", "application/pdf", TestFiles.samplePdf()))
                         .with(asDigitalArchiveDepartment()))
-                .andExpect(status().isUnprocessableContent());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail").exists());
 
-        assertThat(jdbc.sql("SELECT count(*) FROM cover_analyses").query(Long.class).single()).isZero();
+        assertThat(countRows()).isZero();
+    }
+
+    @Test
+    void analyze_byReader_returns403AndStoresNothing() throws Exception {
+        analyzePng("title.png", asReader()).andExpect(status().isForbidden());
+        assertThat(countRows()).isZero();
+    }
+
+    @Test
+    void analyze_anonymous_returns401AndStoresNothing() throws Exception {
+        analyzePng("title.png", request -> request).andExpect(status().isUnauthorized());
+        assertThat(countRows()).isZero();
+    }
+
+    @Test
+    void history_byReader_returns403() throws Exception {
+        mockMvc.perform(get(URL).with(asReader())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void history_anonymous_returns401() throws Exception {
+        mockMvc.perform(get(URL)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -161,7 +179,22 @@ class CoverAnalysisIT extends AbstractIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].status").value("FALLBACK"))
-                .andExpect(jsonPath("$..totalElements", hasItem(2)));
+                .andExpect(jsonPath("$.content[0].fileName").value("fail-2.png"))
+                .andExpect(jsonPath("$.page.size").value(1))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+    }
+
+    @Test
+    void history_capsSizeAndIgnoresClientSort() throws Exception {
+        RequestPostProcessor admin = asAdmin();
+        analyzePng("a.png", admin).andExpect(status().isOk());
+        analyzePng("b.png", admin).andExpect(status().isOk());
+
+        mockMvc.perform(get(URL).param("size", "500").param("sort", "fileName,asc").with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(50))
+                .andExpect(jsonPath("$.content[0].fileName").value("b.png"))
+                .andExpect(jsonPath("$.content[1].fileName").value("a.png"));
     }
 
     private ResultActions analyzePng(String fileName, RequestPostProcessor auth) throws Exception {
@@ -181,9 +214,16 @@ class CoverAnalysisIT extends AbstractIT {
         return out.toByteArray();
     }
 
+    private long countRows() {
+        flush();
+        return jdbc.sql("SELECT count(*) FROM cover_analyses").query(Long.class).single();
+    }
+
     private Map<String, Object> row(UUID id) {
+        flush();
         return jdbc.sql("""
-                        SELECT file_name, content_type, result, status, error_message, processing_ms, created_at, created_by
+                        SELECT file_name, content_type, suggested_name, status, error_message, processing_ms,
+                               created_at, created_by
                         FROM cover_analyses WHERE id = :id
                         """)
                 .param("id", id).query().singleRow();

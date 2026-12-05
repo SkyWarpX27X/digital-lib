@@ -46,7 +46,8 @@ public class CoverAnalysis {
     @Column(nullable = false)
     private String notes;
 
-    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
     private AnalysisStatus status;
 
     @Column(length = 250)
