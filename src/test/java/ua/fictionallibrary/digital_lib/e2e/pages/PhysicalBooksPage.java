@@ -34,6 +34,7 @@ public class PhysicalBooksPage {
     }
 
     public Locator rowByName(String name) {
+        page.getByRole(AriaRole.SEARCHBOX, new Page.GetByRoleOptions().setName("Назва").setExact(true)).fill(name);
         return page.locator("table tbody tr").filter(new Locator.FilterOptions()
                 .setHas(page.locator("td.table__primary", new Page.LocatorOptions().setHasText(name))));
     }

@@ -146,14 +146,18 @@ public class PhysicalBookCRUDTest extends AbstractIT {
     }
 
     @Test
-    void getAll_shouldContainStoredRows() throws Exception {
-        UUID first = insertPhysicalBook(uniqueName());
-        UUID second = insertPhysicalBook(uniqueName());
+    void getAll_shouldReturnPageOfStoredRowsSortedByName() throws Exception {
+        String prefix = uniqueName();
+        UUID second = insertPhysicalBook(prefix + " B");
+        UUID first = insertPhysicalBook(prefix + " A");
 
-        mockMvc.perform(get(URL).with(asReader()))
+        mockMvc.perform(get(URL).param("name", prefix).with(asReader()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(first)).exists())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(second)).exists());
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.page.size").value(20))
+                .andExpect(jsonPath("$.page.number").value(0))
+                .andExpect(jsonPath("$.content[0].id").value(first.toString()))
+                .andExpect(jsonPath("$.content[1].id").value(second.toString()));
     }
 
     @Test

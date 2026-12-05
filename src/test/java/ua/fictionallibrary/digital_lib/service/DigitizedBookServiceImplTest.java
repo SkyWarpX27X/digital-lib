@@ -31,6 +31,12 @@ import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookDeletedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
 
 import java.time.Year;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -41,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.verify;
 
@@ -354,30 +361,35 @@ public class DigitizedBookServiceImplTest {
     void getAllDigitizedBooks_returnsAllBooks() {
         DigitizedBook book1 = entity();
         DigitizedBook book2 = entity();
-        when(repository.search(BookFilter.NONE)).thenReturn(List.of(book1, book2));
+        ReflectionTestUtils.setField(book1, "id", UUID.randomUUID());
+        ReflectionTestUtils.setField(book2, "id", UUID.randomUUID());
+        when(repository.searchIds(eq(BookFilter.NONE), any()))
+                .thenAnswer(inv -> new PageImpl<>(List.of(book1.getId(), book2.getId()), inv.getArgument(1), 5));
+        // returned out of order: the service must keep the order of the id page
+        when(repository.findAllWithAuthorsByIdIn(any())).thenReturn(List.of(book2, book1));
 
-        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, null);
+        Page<DigitizedBookResponse> page = service.getAllDigitizedBooks(BookFilter.NONE, PageRequest.of(0, 2), null);
+        List<DigitizedBookResponse> responses = page.getContent();
 
-        assertNotNull(responses);
         assertEquals(2, responses.size());
+        assertEquals(5, page.getTotalElements());
         assertEquals(book1.getId(), responses.get(0).id());
         assertEquals(book2.getId(), responses.get(1).id());
         assertEquals(book1.getName(), responses.get(0).name());
         assertEquals(book2.getName(), responses.get(1).name());
 
-        verify(repository).search(BookFilter.NONE);
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(repository).searchIds(eq(BookFilter.NONE), pageable.capture());
+        assertEquals(Sort.by("name").and(Sort.by("id")), pageable.getValue().getSort());
     }
 
     @Test
     void getAllDigitizedBooks_returnsEmptyList() {
-        when(repository.search(BookFilter.NONE)).thenReturn(List.of());
+        when(repository.searchIds(eq(BookFilter.NONE), any())).thenReturn(Page.empty());
 
-        List<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, null);
+        Page<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, PageRequest.of(0, 20), null);
 
-        assertNotNull(responses);
         assertTrue(responses.isEmpty());
-
-        verify(repository).search(BookFilter.NONE);
     }
 
     @Test

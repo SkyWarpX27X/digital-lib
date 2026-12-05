@@ -153,14 +153,32 @@ public class UserCRUDTest extends AbstractIT {
     }
 
     @Test
-    void getAll_asAdmin_shouldContainStoredUsers() throws Exception {
-        UUID first = idOf(createUser(UserRole.READER));
-        UUID second = idOf(createUser(UserRole.DIGITAL_ARCHIVE_DEPARTMENT));
+    void getAll_asAdmin_shouldFindStoredUsersByQueryAndRole() throws Exception {
+        String reader = createUser(UserRole.READER);
+        String archivist = createUser(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
+        var admin = asAdmin();
 
-        mockMvc.perform(get(URL).with(asAdmin()))
+        mockMvc.perform(get(URL).param("q", reader.toUpperCase()).with(admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(first)).exists())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(second)).exists());
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(idOf(reader).toString()));
+        mockMvc.perform(get(URL).param("q", archivist).param("role", "DIGITAL_ARCHIVE_DEPARTMENT").with(admin))
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(idOf(archivist).toString()));
+        mockMvc.perform(get(URL).param("q", archivist).param("role", "READER").with(admin))
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+    }
+
+    @Test
+    void getAll_roleFilter_countsOnlyThatRole() throws Exception {
+        createUser(UserRole.BOOK_DELIVERY_DEPARTMENT);
+        long expected = jdbc.sql("SELECT count(*) FROM users WHERE role = 'BOOK_DELIVERY_DEPARTMENT'").query(Long.class).single();
+
+        mockMvc.perform(get(URL).param("role", "BOOK_DELIVERY_DEPARTMENT").param("size", "1").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].role").value("BOOK_DELIVERY_DEPARTMENT"))
+                .andExpect(jsonPath("$.page.totalElements").value(expected));
     }
 
     @Test

@@ -234,7 +234,7 @@
               "pm.test(\"Response status is 200 OK\", function () {",
               "    pm.response.to.have.status(200);",
               "});",
-              "pm.environment.set(\"initialUserCount\", pm.response.json().length);"
+              "pm.environment.set(\"initialUserCount\", pm.response.json().page.totalElements);"
             ]
           }
         }
@@ -765,7 +765,7 @@
               "});",
               "const json = pm.response.json();",
               "pm.test(\"Response contains initial users plus 3 created ones\", function () {",
-              "    pm.expect(json.length).to.eql(pm.environment.get(\"initialUserCount\") + 3);",
+              "    pm.expect(json.page.totalElements).to.eql(pm.environment.get(\"initialUserCount\") + 3);",
               "});"
             ]
           }

@@ -123,23 +123,29 @@ public class DigitizedBookIT extends AbstractIT {
 
     @Test
     void getAll_anonymous_shouldHidePdfOfCopyrightedBooksOnly() throws Exception {
-        UUID copyrighted = insertDigitizedBook(uniqueName(), true);
-        UUID free = insertDigitizedBook(uniqueName(), false);
+        String prefix = uniqueName();
+        UUID copyrighted = insertDigitizedBook(prefix + " A", true);
+        UUID free = insertDigitizedBook(prefix + " B", false);
 
-        mockMvc.perform(get(URL))
+        mockMvc.perform(get(URL).param("name", prefix))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')].pdfUrl", copyrighted).isEmpty())
-                .andExpect(jsonPath("$[?(@.id == '%s')].canRead", copyrighted).value(false))
-                .andExpect(jsonPath("$[?(@.id == '%s')].pdfUrl", free).value(URL + "/" + free + "/pdf"));
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(copyrighted.toString()))
+                .andExpect(jsonPath("$.content[0].pdfUrl").doesNotExist())
+                .andExpect(jsonPath("$.content[0].canRead").value(false))
+                .andExpect(jsonPath("$.content[1].id").value(free.toString()))
+                .andExpect(jsonPath("$.content[1].pdfUrl").value(URL + "/" + free + "/pdf"));
     }
 
     @Test
     void getAll_readerWithCard_shouldSeePdfOfCopyrightedBooks() throws Exception {
-        UUID copyrighted = insertDigitizedBook(uniqueName(), true);
+        String name = uniqueName();
+        UUID copyrighted = insertDigitizedBook(name, true);
 
-        mockMvc.perform(get(URL).with(as(Viewer.READER_WITH_CARD)))
+        mockMvc.perform(get(URL).param("name", name).with(as(Viewer.READER_WITH_CARD)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')].pdfUrl", copyrighted).value(URL + "/" + copyrighted + "/pdf"));
+                .andExpect(jsonPath("$.content[0].id").value(copyrighted.toString()))
+                .andExpect(jsonPath("$.content[0].pdfUrl").value(URL + "/" + copyrighted + "/pdf"));
     }
 
     private RequestPostProcessor as(Viewer viewer) {

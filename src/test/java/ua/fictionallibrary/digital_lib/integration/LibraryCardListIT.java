@@ -12,6 +12,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class LibraryCardListIT extends AbstractIT {
@@ -30,10 +31,11 @@ public class LibraryCardListIT extends AbstractIT {
                                 """.formatted(email)))
                 .andExpect(status().isCreated());
 
-        String body = mockMvc.perform(get(URL).with(asAdmin())).andExpect(status().isOk())
+        String body = mockMvc.perform(get(URL).param("q", email.toUpperCase()).with(asAdmin())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
                 .andReturn().getResponse().getContentAsString();
 
-        List<Map<String, Object>> ours = JsonPath.read(body, "$[?(@.ownerId == '" + ownerId + "')]");
+        List<Map<String, Object>> ours = JsonPath.read(body, "$.content[?(@.ownerId == '" + ownerId + "')]");
         assertThat(ours).hasSize(1);
         assertThat(ours.getFirst())
                 .containsEntry("surname", "Doe")

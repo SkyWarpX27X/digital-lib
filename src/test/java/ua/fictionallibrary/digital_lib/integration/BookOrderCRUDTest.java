@@ -8,6 +8,9 @@ import ua.fictionallibrary.digital_lib.bookorder.dto.BookOrderRequest;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 
 import java.util.Map;
+import java.time.Instant;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -219,24 +222,34 @@ public class BookOrderCRUDTest extends AbstractIT {
 
     @Test
     void getAll_byDefault_shouldReturnOnlyOpenOrders() throws Exception {
-        UUID open = insertBookOrder(readerId, physicalBookId, true);
-        UUID closed = insertBookOrder(readerId, insertPhysicalBook(), false);
+        String tag = "Tag " + UUID.randomUUID();
+        UUID open = insertBookOrder(readerId, physicalBookId, true, tag + " open", Instant.now());
+        insertBookOrder(readerId, insertPhysicalBook(), false, tag + " closed", Instant.now());
 
-        mockMvc.perform(get(URL).with(asBookDeliveryDepartment()))
+        mockMvc.perform(get(URL).param("q", tag).with(asBookDeliveryDepartment()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(open)).exists())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(closed)).doesNotExist());
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(open.toString()));
     }
 
     @Test
-    void getAll_withOnlyOpenFalse_shouldReturnAllOrders() throws Exception {
-        UUID open = insertBookOrder(readerId, physicalBookId, true);
-        UUID closed = insertBookOrder(readerId, insertPhysicalBook(), false);
+    void getAll_withOnlyOpenFalse_shouldReturnAllOrdersNewestFirstUndatedLast() throws Exception {
+        String tag = "Tag " + UUID.randomUUID();
+        Instant now = Instant.now();
+        UUID undated = insertBookOrder(readerId, insertPhysicalBook(), true, tag + " a", null);
+        UUID older = insertBookOrder(readerId, physicalBookId, true, tag + " b", now.minusSeconds(60));
+        UUID newer = insertBookOrder(readerId, insertPhysicalBook(), false, tag + " c", now);
 
-        mockMvc.perform(get(URL).param("onlyOpen", "false").with(asAdmin()))
+        mockMvc.perform(get(URL).param("onlyOpen", "false").param("q", tag).with(asAdmin()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(open)).exists())
-                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(closed)).exists());
+                .andExpect(jsonPath("$.page.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].id").value(newer.toString()))
+                .andExpect(jsonPath("$.content[0].createdAt").exists())
+                .andExpect(jsonPath("$.content[1].id").value(older.toString()))
+                .andExpect(jsonPath("$.content[2].id").value(undated.toString()));
+
+        mockMvc.perform(get(URL).param("onlyOpen", "false").param("q", tag).param("sort", "bookName,asc").with(asAdmin()))
+                .andExpect(jsonPath("$.content[0].id").value(undated.toString()));
     }
 
     @Test
@@ -358,6 +371,16 @@ public class BookOrderCRUDTest extends AbstractIT {
                 """)
                 .param("id", id)
                 .param("name", "Physical " + id)
+                .update();
+        return id;
+    }
+
+    private UUID insertBookOrder(UUID userId, UUID bookId, boolean isOpen, String bookName, Instant createdAt) {
+        UUID id = insertBookOrder(userId, bookId, isOpen);
+        jdbc.sql("UPDATE book_orders SET book_name = :name, created_at = :createdAt WHERE id = :id")
+                .param("name", bookName)
+                .param("createdAt", createdAt == null ? null : Timestamp.from(createdAt), Types.TIMESTAMP)
+                .param("id", id)
                 .update();
         return id;
     }
