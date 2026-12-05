@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import BookCover from '../components/BookCover'
 import BookFilters from '../components/BookFilters'
 import Layout from '../components/Layout'
+import Pagination, { usePage, usePageData } from '../components/Pagination'
 import type { DigitizedBook } from '../digitizedBooks'
 import { useTitle } from '../useTitle'
 
@@ -24,22 +25,16 @@ export default function DigitizedBooksPage() {
   const location = useLocation()
   const [message, setMessage] = useState<string | undefined>(location.state?.message)
   const [error, setError] = useState<string>()
-  const [books, setBooks] = useState<DigitizedBook[] | null>(null)
   const [query, setQuery] = useState('')
-  const [newestFirst, setNewestFirst] = useState(true)
-
-  useEffect(() => {
-    let stale = false
-    api<DigitizedBook[]>(`/api/v1/digitized-books?${query}`).then(result => {
-      if (stale) return
-      setBooks(result)
-    })
-    return () => { stale = true }
-  }, [query])
-
-  const visible = useMemo(() => [...(books ?? [])]
-    .sort((a, b) => (Number(a.publishingYear) - Number(b.publishingYear)) * (newestFirst ? -1 : 1)),
-  [books, newestFirst])
+  // sorted on the server, so the order spans the whole catalog, not just the current page
+  const [sort, setSort] = useState('publishingYear,desc')
+  const filters = new URLSearchParams(query)
+  filters.set('sort', sort)
+  const [page, setPage] = usePage(filters.toString())
+  filters.set('page', String(page))
+  const [data, setData] = usePageData<DigitizedBook>(`/api/v1/digitized-books?${filters}`)
+  const books = data?.content
+  const total = data?.page.totalElements ?? 0
 
   const canEdit = hasAnyRole(...EDITOR_ROLES)
   const canDelete = hasAnyRole('ADMIN')
@@ -48,7 +43,10 @@ export default function DigitizedBooksPage() {
     if (!confirm(`Видалити «${book.name}»?`)) return
     try {
       await api<void>(`/api/v1/digitized-books/${book.id}`, { method: 'DELETE' })
-      setBooks(current => current?.filter(b => b.id !== book.id) ?? null)
+      setData(current => current && {
+        content: current.content.filter(b => b.id !== book.id),
+        page: { ...current.page, totalElements: current.page.totalElements - 1 },
+      })
       setMessage('Книгу видалено')
       setError(undefined)
     } catch (e) {
@@ -62,7 +60,7 @@ export default function DigitizedBooksPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Оцифровані книги</h1>
-          {books && <p className="page-subtitle">{query ? 'Знайдено' : 'У цифровому фонді'}: {books.length} {booksWord(books.length)}</p>}
+          {data && <p className="page-subtitle">{query ? 'Знайдено' : 'У цифровому фонді'}: {total} {booksWord(total)}</p>}
         </div>
         {canEdit && <Link className="btn btn--primary" to="/digitized-books/new">+ Додати оцифровану книгу</Link>}
       </div>
@@ -70,10 +68,11 @@ export default function DigitizedBooksPage() {
       {error && <div className="alert alert--error" role="alert">{error}</div>}
 
       <BookFilters onChange={setQuery} optionsUrl="/api/v1/digitized-books/filter-options">
-        <select className="input filters__select" aria-label="Сортування" value={newestFirst ? 'new' : 'old'}
-                onChange={e => setNewestFirst(e.target.value === 'new')}>
-          <option value="new">Спочатку нові</option>
-          <option value="old">Спочатку старі</option>
+        <select className="input filters__select" aria-label="Сортування" value={sort}
+                onChange={e => setSort(e.target.value)}>
+          <option value="publishingYear,desc">Спочатку нові</option>
+          <option value="publishingYear,asc">Спочатку старі</option>
+          <option value="name,asc">За назвою</option>
         </select>
       </BookFilters>
 
@@ -91,7 +90,7 @@ export default function DigitizedBooksPage() {
           </tr>
           </thead>
           <tbody>
-          {visible.map(book => (
+          {books?.map(book => (
             <tr key={book.id} className="table__row-link">
               <td>
                 <div className="book-cell">
@@ -114,7 +113,7 @@ export default function DigitizedBooksPage() {
               )}
             </tr>
           ))}
-          {books && visible.length === 0 && (
+          {books?.length === 0 && (
             <tr className="table__empty">
               <td colSpan={canEdit ? 7 : 6}>Книги відсутні</td>
             </tr>
@@ -122,6 +121,7 @@ export default function DigitizedBooksPage() {
           </tbody>
         </table>
       </div>
+      {data && <Pagination page={data.page} onChange={setPage} />}
     </Layout>
   )
 }

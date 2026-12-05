@@ -409,6 +409,66 @@ body {
     margin-bottom: 32px;
 }
 
+.pagination {
+    align-items: center;
+    margin: 16px 0 0;
+}
+
+.combobox {
+    position: relative;
+}
+
+.combobox__popup {
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: 0 8px 24px rgba(22, 24, 29, 0.12);
+    overflow: hidden;
+}
+
+.combobox__list {
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.combobox__option {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 16px;
+    cursor: pointer;
+}
+
+.combobox__option[aria-selected="true"] {
+    background: var(--color-primary-bg);
+}
+
+.combobox__option mark {
+    background: none;
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.combobox__meta,
+.combobox__note {
+    color: var(--color-text-muted);
+    font-size: 14px;
+}
+
+.combobox__note {
+    margin: 0;
+    padding: 8px 16px;
+    border-top: 1px solid var(--color-border-light);
+}
+
 .filters__search {
     flex: 1 1 280px;
     max-width: 440px;

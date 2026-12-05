@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import type { BookOrder, BookOrderRequest } from '../bookOrders'
+import BookSearchSelect from '../components/BookSearchSelect'
 import Layout from '../components/Layout'
 import type { PhysicalBook } from '../physicalBooks'
 import { useTitle } from '../useTitle'
@@ -12,8 +13,7 @@ export default function NewBookOrderPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [cardEmail, setCardEmail] = useState<string | null>()
-  const [books, setBooks] = useState<PhysicalBook[]>([])
-  const [book, setBook] = useState('')
+  const [book, setBook] = useState<PhysicalBook | null>(null)
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string>()
 
@@ -24,15 +24,14 @@ export default function NewBookOrderPage() {
         if (!(e instanceof ApiError) || e.status !== 404) throw e
         setCardEmail(null)
       })
-    api<PhysicalBook[]>('/api/v1/physical-books').then(setBooks)
   }, [user])
 
   const noCard = cardEmail === null
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!book) return setError('Оберіть книгу')
-    const request: BookOrderRequest = { book, emailForDelivery: email.trim() || null, isOpen: true }
+    if (!book) return setError('Виберіть книгу зі списку')
+    const request: BookOrderRequest = { book: book.id, emailForDelivery: email.trim() || null, isOpen: true }
     try {
       await api<BookOrder>('/api/v1/book-orders', { method: 'POST', body: JSON.stringify(request) })
       navigate('/book-orders', { state: { message: 'Замовлення створено' } })
@@ -66,14 +65,8 @@ export default function NewBookOrderPage() {
 
             <div className="field">
               <label className="field__label" htmlFor="book">Книга</label>
-              <select id="book" className="input" value={book} disabled={noCard}
-                      onChange={e => setBook(e.target.value)}>
-                <option value="">Оберіть книгу…</option>
-                {books.map(b => (
-                  <option key={b.id} value={b.id}>{b.name} — {b.authors.join(', ')}, {b.publishingYear}</option>
-                ))}
-              </select>
-              <p className="field__hint">Показано книги, яких ще немає в оцифрованому вигляді.</p>
+              <BookSearchSelect id="book" selected={book} onSelect={setBook} disabled={noCard} />
+              <p className="field__hint">Введіть щонайменше 2 символи назви й виберіть книгу зі списку.</p>
             </div>
 
             <div className="field">

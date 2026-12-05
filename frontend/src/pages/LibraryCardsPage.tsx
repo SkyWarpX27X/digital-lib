@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { api } from '../api'
+import { useState } from 'react'
 import Layout from '../components/Layout'
+import Pagination, { useDebounced, usePage, usePageData } from '../components/Pagination'
 import { useTitle } from '../useTitle'
 import { fullName } from './UsersPage'
 
@@ -17,24 +17,20 @@ interface LibraryCardOverview {
 
 export default function LibraryCardsPage() {
   useTitle('Картки читачів')
-  const [cards, setCards] = useState<LibraryCardOverview[] | null>(null)
   const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    api<LibraryCardOverview[]>('/api/v1/library-cards').then(setCards)
-  }, [])
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (cards ?? []).filter(c => !q || [fullName(c), c.email].some(value => value.toLowerCase().includes(q)))
-  }, [cards, query])
+  const q = useDebounced(query.trim())
+  const filters = new URLSearchParams(q ? { q } : {})
+  const [page, setPage] = usePage(filters.toString())
+  filters.set('page', String(page))
+  const [data] = usePageData<LibraryCardOverview>(`/api/v1/library-cards?${filters}`)
+  const cards = data?.content
 
   return (
     <Layout>
       <div className="page-header">
         <div>
           <h1 className="page-title">Картки читачів</h1>
-          {cards && <p className="page-subtitle">Усього: {cards.length}</p>}
+          {data && <p className="page-subtitle">Усього: {data.page.totalElements}</p>}
         </div>
       </div>
 
@@ -55,7 +51,7 @@ export default function LibraryCardsPage() {
           </tr>
           </thead>
           <tbody>
-          {visible.map(card => (
+          {cards?.map(card => (
             <tr key={card.ownerId}>
               <td className="table__primary">{fullName(card)}</td>
               <td>{card.email}</td>
@@ -64,7 +60,7 @@ export default function LibraryCardsPage() {
               <td>{card.workOrStudyAddress ?? '—'}</td>
             </tr>
           ))}
-          {cards && visible.length === 0 && (
+          {cards?.length === 0 && (
             <tr className="table__empty">
               <td colSpan={5}>Картки відсутні</td>
             </tr>
@@ -72,6 +68,7 @@ export default function LibraryCardsPage() {
           </tbody>
         </table>
       </div>
+      {data && <Pagination page={data.page} onChange={setPage} />}
     </Layout>
   )
 }

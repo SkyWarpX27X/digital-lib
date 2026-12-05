@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent }
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import AnalyzeCoverButton from '../components/AnalyzeCoverButton'
+import BookSearchSelect from '../components/BookSearchSelect'
 import Layout from '../components/Layout'
 import { fillEmpty, type BookMetadataSuggestion } from '../coverAnalyses'
 import { LANGUAGES, RESOURCE_TYPES, type DigitizedBook, type DigitizedBookRequest } from '../digitizedBooks'
@@ -35,7 +36,7 @@ function fromPhysical(book: PhysicalBook): Partial<Form> {
 
 function validate(form: Form, pdf: File | null, creating: boolean): Errors {
   const errors: Errors = {}
-  if (creating && !form.physicalBookId) errors.physicalBookId = 'Оберіть фізичну книгу'
+  if (creating && !form.physicalBookId) errors.physicalBookId = 'Виберіть книгу зі списку'
   if (form.name.trim() === '') errors.name = 'Назва має бути вказана'
   if (splitAuthors(form.authors).length === 0) errors.authors = 'Автори мають бути вказані'
 
@@ -59,7 +60,7 @@ export default function DigitizedBookFormPage() {
   const preselected = useSearchParams()[0].get('physicalBookId')
   const [form, setForm] = useState<Form>(EMPTY_FORM)
   const [errors, setErrors] = useState<Errors>({})
-  const [physicalBooks, setPhysicalBooks] = useState<PhysicalBook[]>([])
+  const [physicalBook, setPhysicalBook] = useState<PhysicalBook | null>(null)
   const [formError, setFormError] = useState<string>()
   const [pdf, setPdf] = useState<File | null>(null)
   const [cover, setCover] = useState<File | null>(null)
@@ -79,10 +80,10 @@ export default function DigitizedBookFormPage() {
 
   useEffect(() => {
     if (creating) {
-      api<PhysicalBook[]>('/api/v1/physical-books').then(books => {
-        setPhysicalBooks(books)
-        const book = books.find(b => b.id === preselected)
-        if (book) setForm(current => ({ ...current, ...fromPhysical(book) }))
+      if (!preselected) return
+      api<PhysicalBook>(`/api/v1/physical-books/${preselected}`).then(book => {
+        setPhysicalBook(book)
+        setForm(current => ({ ...current, ...fromPhysical(book) }))
       })
     } else {
       api<DigitizedBook>(`/api/v1/digitized-books/${id}`).then(({ coverUrl, pdfUrl: _, canRead: __, ...book }) => {
@@ -105,8 +106,8 @@ export default function DigitizedBookFormPage() {
     setAiFields(new Set(filled.filter(field => field !== 'topic')))
   }
 
-  const choosePhysicalBook = (bookId: string) => {
-    const book = physicalBooks.find(b => b.id === bookId)
+  const choosePhysicalBook = (book: PhysicalBook | null) => {
+    setPhysicalBook(book)
     set(book ? fromPhysical(book) : { physicalBookId: '' })
   }
 
@@ -186,16 +187,11 @@ export default function DigitizedBookFormPage() {
           {creating && (
             <div className="field">
               <label className="field__label" htmlFor="physicalBookId">Фізична книга</label>
-              <select id="physicalBookId" className={inputClass('physicalBookId')} value={form.physicalBookId}
-                      onChange={e => choosePhysicalBook(e.target.value)}>
-                <option value="">Оберіть книгу…</option>
-                {physicalBooks.map(b => (
-                  <option key={b.id} value={b.id}>{b.name} — {b.authors.join(', ')}, {b.publishingYear}</option>
-                ))}
-              </select>
+              <BookSearchSelect id="physicalBookId" selected={physicalBook} onSelect={choosePhysicalBook}
+                                invalid={!!errors.physicalBookId} />
               {error('physicalBookId')}
               <p className="field__hint">
-                Показано книги, які ще не оцифровані. Дані нижче підставляються з обраної книги.
+                Введіть щонайменше 2 символи назви й виберіть книгу зі списку. Дані нижче підставляються з обраної книги.
               </p>
             </div>
           )}

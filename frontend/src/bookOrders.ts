@@ -7,6 +7,8 @@ export interface BookOrder {
   bookName: string | null
   bookAuthors: string | null
   isOpen: boolean
+  /** Absent for orders created before the date was recorded. */
+  createdAt?: string | null
 }
 
 export interface BookOrderRequest {

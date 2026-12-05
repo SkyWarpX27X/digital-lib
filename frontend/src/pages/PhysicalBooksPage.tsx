@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { api } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import BookFilters from '../components/BookFilters'
 import Layout from '../components/Layout'
+import Pagination, { usePage, usePageData } from '../components/Pagination'
 import type { PhysicalBook } from '../physicalBooks'
 import { useTitle } from '../useTitle'
 
@@ -12,17 +12,10 @@ export default function PhysicalBooksPage() {
   const { hasAnyRole } = useAuth()
   const location = useLocation()
   const message: string | undefined = location.state?.message
-  const [books, setBooks] = useState<PhysicalBook[] | null>(null)
   const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    let stale = false
-    api<PhysicalBook[]>(`/api/v1/physical-books?${query}`).then(result => {
-      if (stale) return
-      setBooks(result)
-    })
-    return () => { stale = true }
-  }, [query])
+  const [page, setPage] = usePage(query)
+  const [data] = usePageData<PhysicalBook>(`/api/v1/physical-books?${query}${query ? '&' : ''}page=${page}`)
+  const books = data?.content
 
   return (
     <Layout>
@@ -66,6 +59,7 @@ export default function PhysicalBooksPage() {
           </tbody>
         </table>
       </div>
+      {data && <Pagination page={data.page} onChange={setPage} />}
     </Layout>
   )
 }

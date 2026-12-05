@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import type { Page } from '../api'
 import Layout from '../components/Layout'
-import { getCoverAnalyses, type AnalysisStatus, type CoverAnalysis, type Page } from '../coverAnalyses'
+import Pagination, { usePage } from '../components/Pagination'
+import { getCoverAnalyses, type AnalysisStatus, type CoverAnalysis } from '../coverAnalyses'
 import { useTitle } from '../useTitle'
 
 const PAGE_SIZE = 20
@@ -8,14 +10,14 @@ const PAGE_SIZE = 20
 export default function CoverAnalysesPage() {
   useTitle('Аналізи обкладинок')
   const [status, setStatus] = useState<AnalysisStatus | ''>('')
-  const [page, setPage] = useState(0)
+  const [page, setPage] = usePage(status)
   const [data, setData] = useState<Page<CoverAnalysis> | null>(null)
 
   useEffect(() => {
-    getCoverAnalyses({ page, size: PAGE_SIZE, status: status || undefined }).then(setData)
+    let stale = false
+    getCoverAnalyses({ page, size: PAGE_SIZE, status: status || undefined }).then(result => { if (!stale) setData(result) })
+    return () => { stale = true }
   }, [page, status])
-
-  const totalPages = data?.page.totalPages ?? 0
 
   return (
     <Layout>
@@ -28,7 +30,7 @@ export default function CoverAnalysesPage() {
 
       <div className="filters">
         <select className="input filters__select" aria-label="Статус" value={status}
-                onChange={e => { setStatus(e.target.value as AnalysisStatus | ''); setPage(0) }}>
+                onChange={e => setStatus(e.target.value as AnalysisStatus | '')}>
           <option value="">Усі статуси</option>
           <option value="SUCCESS">Розпізнано</option>
           <option value="FALLBACK">Не розпізнано</option>
@@ -75,18 +77,7 @@ export default function CoverAnalysesPage() {
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="filters">
-          <button className="btn btn--secondary" type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>
-            ← Попередня
-          </button>
-          <span className="field__hint">Сторінка {page + 1} з {totalPages}</span>
-          <button className="btn btn--secondary" type="button" disabled={page + 1 >= totalPages}
-                  onClick={() => setPage(page + 1)}>
-            Наступна →
-          </button>
-        </div>
-      )}
+      {data && <Pagination page={data.page} onChange={setPage} />}
     </Layout>
   )
 }

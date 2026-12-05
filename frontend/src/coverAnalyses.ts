@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api, type Page } from './api'
 
 export type AnalysisStatus = 'SUCCESS' | 'FALLBACK'
 
@@ -23,12 +23,6 @@ export interface CoverAnalysis {
   createdAt: string
   createdBy: string
   createdByName: string
-}
-
-// Spring Data PagedModel
-export interface Page<T> {
-  content: T[]
-  page: { size: number; number: number; totalElements: number; totalPages: number }
 }
 
 export function analyzeCover(file: File) {

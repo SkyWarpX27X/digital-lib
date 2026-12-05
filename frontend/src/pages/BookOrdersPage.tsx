@@ -4,6 +4,7 @@ import { api, ApiError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { STAFF_ROLES, type BookOrder } from '../bookOrders'
 import Layout from '../components/Layout'
+import Pagination, { useDebounced, usePage, usePageData } from '../components/Pagination'
 import { useTitle } from '../useTitle'
 
 export default function BookOrdersPage() {
@@ -14,20 +15,30 @@ export default function BookOrdersPage() {
   const location = useLocation()
   const [message, setMessage] = useState<string | undefined>(location.state?.message)
   const [error, setError] = useState<string>()
-  const [orders, setOrders] = useState<BookOrder[] | null>(null)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
 
+  // Staff: all orders, filtered and paged on the server (newest first).
+  const q = useDebounced(query.trim())
+  const filters = new URLSearchParams({ onlyOpen: String(status === 'open') })
+  if (q) filters.set('q', q)
+  const [page, setPage] = usePage(filters.toString())
+  filters.set('page', String(page))
+  const [data] = usePageData<BookOrder>(staff ? `/api/v1/book-orders?${filters}` : null)
+
+  // Reader: own orders — a short list, filtered here.
+  const [myOrders, setMyOrders] = useState<BookOrder[] | null>(null)
   useEffect(() => {
-    api<BookOrder[]>(staff ? '/api/v1/book-orders?onlyOpen=false' : '/api/v1/book-orders/my').then(setOrders)
+    if (!staff) api<BookOrder[]>('/api/v1/book-orders/my').then(setMyOrders)
   }, [staff])
 
+  const orders = staff ? data?.content ?? null : myOrders
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    if (staff) return orders ?? []
+    const text = query.trim().toLowerCase()
     return (orders ?? [])
       .filter(order => !status || order.isOpen === (status === 'open'))
-      .filter(order => !q || [order.bookName, order.bookAuthors, staff ? order.creatorName : null]
-        .some(value => value?.toLowerCase().includes(q)))
+      .filter(order => !text || [order.bookName, order.bookAuthors].some(value => value?.toLowerCase().includes(text)))
       .sort((a, b) => Number(b.isOpen) - Number(a.isOpen))
   }, [orders, query, status, staff])
 
@@ -35,7 +46,7 @@ export default function BookOrdersPage() {
     try {
       const updated = await api<BookOrder>(`/api/v1/book-orders/${order.id}`,
         { method: 'PATCH', body: JSON.stringify({ isOpen: false }) })
-      setOrders(current => current?.map(o => o.id === updated.id ? updated : o) ?? null)
+      setMyOrders(current => current?.map(o => o.id === updated.id ? updated : o) ?? null)
       setMessage('Замовлення скасовано')
       setError(undefined)
     } catch (e) {
@@ -51,7 +62,8 @@ export default function BookOrdersPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">{title}</h1>
-          {orders && <p className="page-subtitle">Відкритих: {openCount} із {orders.length}</p>}
+          {staff && data && <p className="page-subtitle">Знайдено: {data.page.totalElements}</p>}
+          {!staff && orders && <p className="page-subtitle">Відкритих: {openCount} із {orders.length}</p>}
         </div>
         {!staff && <Link className="btn btn--primary" to="/book-orders/new">+ Нове замовлення</Link>}
       </div>
@@ -66,7 +78,7 @@ export default function BookOrdersPage() {
                 onChange={e => setStatus(e.target.value)}>
           <option value="">Усі статуси</option>
           <option value="open">Відкрите</option>
-          <option value="closed">Закрите</option>
+          {!staff && <option value="closed">Закрите</option>}
         </select>
       </div>
 
@@ -76,6 +88,7 @@ export default function BookOrdersPage() {
           <tr>
             <th>Книга</th>
             {staff && <th>Читач</th>}
+            <th>Створено</th>
             <th>Email для доставки</th>
             <th>Статус</th>
             <th className="table__actions">Дії</th>
@@ -89,6 +102,7 @@ export default function BookOrdersPage() {
                 {order.bookAuthors && <div className="field__hint">{order.bookAuthors}</div>}
               </td>
               {staff && <td>{order.creatorName}</td>}
+              <td>{order.createdAt ? new Date(order.createdAt).toLocaleDateString('uk-UA') : '—'}</td>
               <td>{order.emailForDelivery}</td>
               <td>
                 <span className={'badge ' + (order.isOpen ? 'badge--old' : 'badge--muted')}>
@@ -111,12 +125,13 @@ export default function BookOrdersPage() {
           ))}
           {orders && visible.length === 0 && (
             <tr className="table__empty">
-              <td colSpan={staff ? 5 : 4}>Замовлення відсутні</td>
+              <td colSpan={staff ? 6 : 5}>Замовлення відсутні</td>
             </tr>
           )}
           </tbody>
         </table>
       </div>
+      {staff && data && <Pagination page={data.page} onChange={setPage} />}
 
       <p className="field__hint page-note">
         {staff

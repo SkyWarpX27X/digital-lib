@@ -10,9 +10,10 @@ const TEXT_FIELDS: { id: Field; label: string; wide?: boolean }[] = [
 
 export type FilterOptions = { topics: string[]; languages: string[]; resourceTypes: string[] }
 
-const SELECT_FIELDS: { id: Field; label: string; options: keyof FilterOptions }[] = [
+// After a catalog import there can be hundreds of topics and types: a search field with suggestions, not a <select>.
+// The filter needs only the text, so <datalist> fits here (unlike the book picker, which needs an id).
+const SUGGEST_FIELDS: { id: Field; label: string; options: keyof FilterOptions }[] = [
   { id: 'topic', label: 'Тема', options: 'topics' },
-  { id: 'language', label: 'Мова', options: 'languages' },
   { id: 'resourceType', label: 'Вид', options: 'resourceTypes' },
 ]
 
@@ -55,12 +56,19 @@ export default function BookFilters({ onChange, optionsUrl, children }: {
              value={values.yearFrom} onChange={set('yearFrom')} />
       <input className="input filters__select" type="number" placeholder="Рік до" aria-label="Рік публікації до"
              value={values.yearTo} onChange={set('yearTo')} />
-      {SELECT_FIELDS.map(({ id, label, options: key }) => (
-        <select key={id} className="input filters__select" aria-label={label} value={values[id]} onChange={set(id)}>
-          <option value="">{label}: усі</option>
-          {options[key].map(value => <option key={value} value={value}>{value}</option>)}
-        </select>
+      {SUGGEST_FIELDS.map(({ id, label, options: key }) => (
+        <span key={id}>
+          <input className="input filters__select" type="search" list={`filter-${id}`} placeholder={label}
+                 aria-label={label} value={values[id]} onChange={set(id)} />
+          <datalist id={`filter-${id}`}>
+            {options[key].map(value => <option key={value} value={value} />)}
+          </datalist>
+        </span>
       ))}
+      <select className="input filters__select" aria-label="Мова" value={values.language} onChange={set('language')}>
+        <option value="">Мова: усі</option>
+        {options.languages.map(value => <option key={value} value={value}>{value}</option>)}
+      </select>
       {children}
     </div>
   )

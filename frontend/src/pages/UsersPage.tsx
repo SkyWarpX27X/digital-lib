@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { api, ApiError } from '../api'
 import { ROLE_LABELS, useAuth, type Role } from '../auth/AuthContext'
 import Layout from '../components/Layout'
+import Pagination, { useDebounced, usePage, usePageData } from '../components/Pagination'
 import { useTitle } from '../useTitle'
 
 interface User {
@@ -27,26 +28,21 @@ export default function UsersPage() {
   const location = useLocation()
   const [message, setMessage] = useState<string | undefined>(location.state?.message)
   const [error, setError] = useState<string>()
-  const [users, setUsers] = useState<User[] | null>(null)
   const [query, setQuery] = useState('')
   const [role, setRole] = useState('')
-
-  useEffect(() => {
-    api<User[]>('/api/v1/users').then(setUsers)
-  }, [])
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (users ?? [])
-      .filter(u => !role || u.role === role)
-      .filter(u => !q || [fullName(u), u.username].some(value => value.toLowerCase().includes(q)))
-      .sort((a, b) => fullName(a).localeCompare(fullName(b), 'uk'))
-  }, [users, query, role])
+  const filters = new URLSearchParams()
+  const q = useDebounced(query.trim())
+  if (q) filters.set('q', q)
+  if (role) filters.set('role', role)
+  const [page, setPage] = usePage(filters.toString())
+  filters.set('page', String(page))
+  const [data, setData] = usePageData<User>(`/api/v1/users?${filters}`)
+  const users = data?.content
 
   const update = async (target: User, change: { role?: Role; isActive?: boolean }, success: string) => {
     try {
       const updated = await api<User>(`/api/v1/users/${target.id}`, { method: 'PATCH', body: JSON.stringify(change) })
-      setUsers(current => current?.map(u => u.id === updated.id ? updated : u) ?? null)
+      setData(current => current && { ...current, content: current.content.map(u => u.id === updated.id ? updated : u) })
       setMessage(success)
       setError(undefined)
     } catch (e) {
@@ -61,7 +57,7 @@ export default function UsersPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Користувачі</h1>
-          {users && <p className="page-subtitle">Усього: {users.length}</p>}
+          {data && <p className="page-subtitle">Усього: {data.page.totalElements}</p>}
         </div>
         <Link className="btn btn--primary" to="/users/new">+ Новий користувач</Link>
       </div>
@@ -89,7 +85,7 @@ export default function UsersPage() {
           </tr>
           </thead>
           <tbody>
-          {visible.map(u => {
+          {users?.map(u => {
             // the admin can't demote or deactivate themselves
             const self = u.id === me?.id
             return (
@@ -117,7 +113,7 @@ export default function UsersPage() {
               </tr>
             )
           })}
-          {users && visible.length === 0 && (
+          {users?.length === 0 && (
             <tr className="table__empty">
               <td colSpan={5}>Користувачів не знайдено</td>
             </tr>
@@ -125,6 +121,7 @@ export default function UsersPage() {
           </tbody>
         </table>
       </div>
+      {data && <Pagination page={data.page} onChange={setPage} />}
     </Layout>
   )
 }

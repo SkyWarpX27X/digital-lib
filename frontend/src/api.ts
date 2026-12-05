@@ -41,3 +41,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) return undefined as T
   return response.json()
 }
+
+export interface Page<T> {
+  content: T[]
+  page: { size: number; number: number; totalElements: number; totalPages: number }
+}
