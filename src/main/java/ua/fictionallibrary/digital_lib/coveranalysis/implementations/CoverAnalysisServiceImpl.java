@@ -1,11 +1,9 @@
 package ua.fictionallibrary.digital_lib.coveranalysis.implementations;
 
-import com.google.genai.errors.ApiException;
-import com.google.genai.errors.GenAiIOException;
 import jakarta.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.retry.NonTransientAiException;
-import org.springframework.ai.retry.TransientAiException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -25,7 +23,6 @@ import ua.fictionallibrary.digital_lib.user.UserService;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.Year;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +30,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class CoverAnalysisServiceImpl implements CoverAnalysisService {
+
+    private static final Logger log = LoggerFactory.getLogger(CoverAnalysisServiceImpl.class);
 
     private final CoverAnalysisRepository coverAnalysisRepository;
     private final FileValidator fileValidator;
@@ -67,11 +66,9 @@ public class CoverAnalysisServiceImpl implements CoverAnalysisService {
             if (metadataSuggestion == null)
                 modelErrorMessage = "Model returned no response.";
         }
-        //catch (TransientAiException | NonTransientAiException | GenAiIOException | ApiException  ex) {
-        // The top catch statement was still not exhaustive: a UnknownHostException: generativelanguage.googleapis.com
-        // didn't get caught. It is hard to predict what exception will be thrown due to the wide variety. Maybe
-        // there is a comprehensive list, but I'm unsure.
+        // Deliberately broad: exceptions may come from unrelated hierarchies (Spring AI, genai SDK, I/O, JSON mapping)
         catch (Exception ex) {
+            log.warn("Cover analysis of '{}' failed: {}", file.getOriginalFilename(), ex.toString());
             metadataSuggestion = null;
             modelErrorMessage = ex.getMessage();
         }
@@ -80,11 +77,8 @@ public class CoverAnalysisServiceImpl implements CoverAnalysisService {
         CoverAnalysis analysis;
         BookMetadataSuggestion suggestionForResponse;
         if (metadataSuggestion != null) {
-            Year publishingYear = (metadataSuggestion.publishingYear() != null) ? Year.of(metadataSuggestion.publishingYear()) : null;
-            analysis = successAnalysis(file.getOriginalFilename(), contentType, metadataSuggestion.name(),
-                    metadataSuggestion.authors(), metadataSuggestion.topic(), publishingYear,
-                    metadataSuggestion.language(), metadataSuggestion.resourceType(), metadataSuggestion.confidence(),
-                    metadataSuggestion.notes(), processingMs, createdAt, userId);
+            analysis = successAnalysis(file.getOriginalFilename(), contentType, metadataSuggestion, processingMs,
+                    createdAt, userId);
             suggestionForResponse = metadataSuggestion;
         }
         else {
@@ -133,14 +127,11 @@ public class CoverAnalysisServiceImpl implements CoverAnalysisService {
                 analysis.getSuggestedResourceType(), analysis.getConfidence(), analysis.getNotes());
     }
 
-    private CoverAnalysis successAnalysis(String fileName, String contentType, String suggestedName,
-                                                  List<String> suggestedAuthors, String suggestedTopic,
-                                                  Year publishingYear, String suggestedLanguage,
-                                                  String suggestedResourceType, Double confidence, String notes,
-                                                  Long processingMs, Instant createdAt, UUID userId)
-    {
-        return new CoverAnalysis(fileName, contentType, suggestedName, suggestedAuthors, suggestedTopic, publishingYear,
-                suggestedLanguage, suggestedResourceType, confidence, notes, AnalysisStatus.SUCCESS, null,
+    private CoverAnalysis successAnalysis(String fileName, String contentType, BookMetadataSuggestion s,
+                                          Long processingMs, Instant createdAt, UUID userId) {
+        Year publishingYear = (s.publishingYear() != null) ? Year.of(s.publishingYear()) : null;
+        return new CoverAnalysis(fileName, contentType, s.name(), s.authors(), s.topic(), publishingYear,
+                s.language(), s.resourceType(), s.confidence(), s.notes(), AnalysisStatus.SUCCESS, null,
                 processingMs, createdAt, userId);
     }
 
