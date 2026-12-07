@@ -6,5 +6,6 @@ DELETE FROM digitized_book_author;
 DELETE FROM digitized_books;
 DELETE FROM physical_book_author;
 DELETE FROM physical_books;
+DELETE FROM physical_book_import_errors;
 DELETE FROM audit_log;
 DELETE FROM users WHERE username NOT IN ('username666', 'rogt', 'vsauce', 'queen');

@@ -20,7 +20,8 @@ import java.lang.annotation.Target;
         "app.scheduling.storage-integrity.cron=-",
         "app.scheduling.resource-monitor.cron=-",
         "app.scheduling.log-level-reset.cron=-",
-        "app.scheduling.filter-options-refresh.cron=-"})
+        "app.scheduling.filter-options-refresh.cron=-",
+        "app.batch.async=false"})
 @AutoConfigureMockMvc
 @Sql(scripts = "/sql/reset_db.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
 @Import(TestcontainersConfiguration.class)
