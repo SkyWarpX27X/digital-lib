@@ -1,5 +1,6 @@
 plugins {
 	java
+	jacoco
 	id("org.springframework.boot") version "4.1.1"
 	id("io.spring.dependency-management") version "1.1.7"
 	id("com.github.node-gradle.node") version "7.1.0"
@@ -119,6 +120,19 @@ tasks.register<Test>("integrationTest") {
 
 springBoot {
 	buildInfo()
+}
+
+jacoco {
+	toolVersion = "0.8.16"
+}
+
+tasks.jacocoTestReport {
+	dependsOn(tasks.test, tasks.named("integrationTest"))
+	executionData.setFrom(layout.buildDirectory.files("jacoco/test.exec", "jacoco/integrationTest.exec"))
+	reports {
+		html.required = true
+		xml.required = true
+	}
 }
 
 tasks.bootJar {
