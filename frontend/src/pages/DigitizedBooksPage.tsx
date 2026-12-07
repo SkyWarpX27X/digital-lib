@@ -6,6 +6,7 @@ import BookCover from '../components/BookCover'
 import BookFilters from '../components/BookFilters'
 import Layout from '../components/Layout'
 import Pagination, { usePage, usePageData } from '../components/Pagination'
+import { isRunning, POLL_INTERVAL_MS, type ExportStatus, type JobStarted } from '../batchJobs'
 import type { DigitizedBook } from '../digitizedBooks'
 import { useTitle } from '../useTitle'
 
@@ -39,6 +40,38 @@ export default function DigitizedBooksPage() {
   const canEdit = hasAnyRole(...EDITOR_ROLES)
   const canDelete = hasAnyRole('ADMIN')
 
+  const [exporting, setExporting] = useState(false)
+
+  const handleExport = async () => {
+    setExporting(true)
+    setError(undefined)
+    try {
+      const { executionId } = await api<JobStarted>('/api/v1/digitized-books/export', { method: 'POST' })
+      const url = `/api/v1/digitized-books/export/${executionId}`
+      let status: ExportStatus
+      do {
+        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS))
+        status = await api<ExportStatus>(url)
+      } while (isRunning(status.status))
+      if (status.status !== 'COMPLETED') {
+        setError('Не вдалося експортувати каталог')
+        return
+      }
+      const file = await api<Blob>(`${url}/file`)
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = `digitized-books-${new Date().toISOString().slice(0, 10)}.csv`
+      link.click()
+      URL.revokeObjectURL(link.href)
+      setMessage(`Експортовано книг: ${status.writeCount}`)
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      setError(e.detail)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const handleDelete = async (book: DigitizedBook) => {
     if (!confirm(`Видалити «${book.name}»?`)) return
     try {
@@ -62,7 +95,14 @@ export default function DigitizedBooksPage() {
           <h1 className="page-title">Оцифровані книги</h1>
           {data && <p className="page-subtitle">{query ? 'Знайдено' : 'У цифровому фонді'}: {total} {booksWord(total)}</p>}
         </div>
-        {canEdit && <Link className="btn btn--primary" to="/digitized-books/new">+ Додати оцифровану книгу</Link>}
+        {canEdit && (
+          <div className="filters">
+            <button className="btn btn--secondary" type="button" disabled={exporting} onClick={handleExport}>
+              {exporting ? 'Експортую…' : 'Експорт у CSV'}
+            </button>
+            <Link className="btn btn--primary" to="/digitized-books/new">+ Додати оцифровану книгу</Link>
+          </div>
+        )}
       </div>
       {message && <div className="alert alert--success" role="status">{message}</div>}
       {error && <div className="alert alert--error" role="alert">{error}</div>}

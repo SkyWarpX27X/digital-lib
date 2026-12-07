@@ -13,6 +13,7 @@ import DigitizedBookPage from './pages/DigitizedBookPage'
 import DigitizedBooksPage, { EDITOR_ROLES } from './pages/DigitizedBooksPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import PhysicalBookImportPage from './pages/PhysicalBookImportPage'
 import PhysicalBooksPage from './pages/PhysicalBooksPage'
 import ProfilePage from './pages/ProfilePage'
 import RegisterPage from './pages/RegisterPage'
@@ -34,6 +35,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/physical-books/new" element={
             <RequireAuth>
               <RequireRole roles={['BOOK_DELIVERY_DEPARTMENT', 'ADMIN']}><AddPhysicalBookPage /></RequireRole>
+            </RequireAuth>
+          } />
+          <Route path="/physical-books/import" element={
+            <RequireAuth>
+              <RequireRole roles={[...EDITOR_ROLES]}><PhysicalBookImportPage /></RequireRole>
             </RequireAuth>
           } />
           {/* public, like GET /api/v1/digitized-books; copyrighted books redirect to login from the page */}

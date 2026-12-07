@@ -5,6 +5,7 @@ import BookFilters from '../components/BookFilters'
 import Layout from '../components/Layout'
 import Pagination, { usePage, usePageData } from '../components/Pagination'
 import type { PhysicalBook } from '../physicalBooks'
+import { EDITOR_ROLES } from './DigitizedBooksPage'
 import { useTitle } from '../useTitle'
 
 export default function PhysicalBooksPage() {
@@ -23,8 +24,12 @@ export default function PhysicalBooksPage() {
         <div>
           <h1 className="page-title">Фізичні книги</h1>
         </div>
-        {hasAnyRole('BOOK_DELIVERY_DEPARTMENT', 'ADMIN') &&
-          <Link className="btn btn--primary" to="/physical-books/new">Додати фізичну книгу</Link>}
+        <div className="filters">
+          {hasAnyRole(...EDITOR_ROLES) &&
+            <Link className="btn btn--secondary" to="/physical-books/import">Імпорт з CSV</Link>}
+          {hasAnyRole('BOOK_DELIVERY_DEPARTMENT', 'ADMIN') &&
+            <Link className="btn btn--primary" to="/physical-books/new">Додати фізичну книгу</Link>}
+        </div>
       </div>
       {message && <div className="alert alert--success" role="status">{message}</div>}
       <BookFilters onChange={setQuery} optionsUrl="/api/v1/physical-books/filter-options" />

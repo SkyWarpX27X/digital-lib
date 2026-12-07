@@ -39,7 +39,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(response.status, problem.detail ?? response.statusText, problem.errors ?? {})
   }
   if (response.status === 204) return undefined as T
-  return response.json()
+  // files (e.g. CSV export) come back as a Blob
+  return response.headers.get('Content-Type')?.includes('json') ? response.json() : response.blob() as Promise<T>
 }
 
 export interface Page<T> {
