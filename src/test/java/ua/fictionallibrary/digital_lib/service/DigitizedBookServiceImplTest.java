@@ -30,6 +30,12 @@ import ua.fictionallibrary.digital_lib.digitizedbook.BookDigitizedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookDeletedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
 
+import ch.qos.logback.classic.Level;
+import ua.fictionallibrary.digital_lib.filestorage.StoredObject;
+import ua.fictionallibrary.digital_lib.support.LogCapture;
+
+import java.time.Duration;
+import java.time.Instant;
 import java.time.Year;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -469,4 +475,64 @@ public class DigitizedBookServiceImplTest {
         verify(repository).existsById(id);
     }
 
+
+    @Test
+    void addDigitizedBook_rollbackCleanupFailure_isLoggedAndOtherFilesStillDeleted() {
+        DigitizedBookRequest request = request();
+        MockMultipartFile cover = coverFile();
+        when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
+        when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
+        assertThrows(RuntimeException.class,
+                () -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
+        ArgumentCaptor<String> uploadedKeys = ArgumentCaptor.forClass(String.class);
+        verify(fileStorageService, times(2)).store(uploadedKeys.capture(), any(), anyLong(), anyString());
+        String failingKey = uploadedKeys.getAllValues().getFirst();
+        doThrow(new RuntimeException("s3 down")).when(fileStorageService).delete(failingKey);
+
+        try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
+            assertDoesNotThrow(() -> fireSynchronizations(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+            assertEquals(List.of("Could not clean up orphaned S3 object " + failingKey), logs.messages(Level.WARN));
+            assertEquals("s3 down", logs.events(Level.WARN).getFirst().getThrowableProxy().getMessage());
+        }
+        verify(fileStorageService).delete(uploadedKeys.getAllValues().get(1));
+    }
+
+    @Test
+    void deleteDigitizedBook_afterCommitCleanupFailure_isLoggedAndCoverStillDeleted() {
+        UUID id = UUID.randomUUID();
+        DigitizedBook book = entity();
+        book.setPdfKey("digitized-books/abc/book.pdf");
+        book.setCoverKey("digitized-books/abc/cover.png");
+        when(repository.findById(id)).thenReturn(Optional.of(book));
+        doThrow(new RuntimeException("s3 down")).when(fileStorageService).delete("digitized-books/abc/book.pdf");
+
+        service.deleteDigitizedBook(id);
+        try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
+            assertDoesNotThrow(this::fireCommit);
+
+            assertEquals(List.of("Could not clean up orphaned S3 object digitized-books/abc/book.pdf"),
+                    logs.messages(Level.WARN));
+        }
+        verify(fileStorageService).delete("digitized-books/abc/cover.png");
+    }
+
+    @Test
+    void cleanupOrphanedFiles_deleteFailure_isLoggedAndCountedAndOthersStillDeleted() {
+        Instant old = Instant.now().minus(Duration.ofDays(2));
+        when(fileStorageService.list("digitized-books/")).thenReturn(List.of(
+                new StoredObject("digitized-books/a/book.pdf", old),
+                new StoredObject("digitized-books/b/book.pdf", old)));
+        doThrow(new RuntimeException("s3 down")).when(fileStorageService).delete("digitized-books/a/book.pdf");
+
+        try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
+            service.cleanupOrphanedFiles(Duration.ofHours(1));
+
+            assertEquals(List.of("Could not delete orphaned S3 object digitized-books/a/book.pdf"),
+                    logs.messages(Level.WARN));
+            assertTrue(logs.messages(Level.INFO).contains(
+                    "Storage orphan cleanup finished: found 2, deleted 1, failed 1"));
+        }
+        verify(fileStorageService).delete("digitized-books/b/book.pdf");
+    }
 }

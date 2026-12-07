@@ -111,4 +111,20 @@ public class LibraryCardServiceImplTest {
         assertThrows(DataNotFoundException.class, () -> libraryCardService.deleteLibraryCard(userId));
         verify(libraryCardRepository, never()).deleteById(any());
     }
+
+    @Test
+    void deletingExistingCard_deletesIt() {
+        final var userId = UUID.randomUUID();
+        when(libraryCardRepository.existsByOwnerId(userId)).thenReturn(true);
+        libraryCardService.deleteLibraryCard(userId);
+        verify(libraryCardRepository).deleteById(userId);
+    }
+
+    @Test
+    void gettingNonExistentCardThrows() {
+        final var userId = UUID.randomUUID();
+        when(libraryCardRepository.findByOwnerId(userId)).thenReturn(Optional.empty());
+        assertThrows(DataNotFoundException.class, () -> libraryCardService.getLibraryCard(userId));
+        assertThrows(DataNotFoundException.class, () -> libraryCardService.getEmail(userId));
+    }
 }

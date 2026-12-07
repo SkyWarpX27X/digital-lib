@@ -49,6 +49,7 @@ class CoverAnalysisIT extends AbstractIT {
 
     private static final String MODEL_ERROR = "#model-error";
     private static final String INVALID_JSON = "#invalid-json";
+    private static final String NULL_RESPONSE = "#null-response";
 
     @TestConfiguration
     static class StubChatModelConfig {
@@ -69,7 +70,9 @@ class CoverAnalysisIT extends AbstractIT {
                 if (image.endsWith(MODEL_ERROR))
                     throw new RuntimeException("Gemini unavailable");
 
-                String answer = image.endsWith(INVALID_JSON) ? "not a json" : SUGGESTION_JSON;
+                String answer = image.endsWith(INVALID_JSON) ? "not a json"
+                        : image.endsWith(NULL_RESPONSE) ? "null"
+                        : SUGGESTION_JSON;
                 return new ChatResponse(List.of(new Generation(new AssistantMessage(answer))));
             };
         }
@@ -133,6 +136,18 @@ class CoverAnalysisIT extends AbstractIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FALLBACK"))
                 .andExpect(jsonPath("$.suggestion.authors").isEmpty());
+    }
+
+    @Test
+    void analyze_modelReturnsNothing_returnsFallbackAndStoresReason() throws Exception {
+        String id = analyzePng("title.png", NULL_RESPONSE, asDigitalArchiveDepartment())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FALLBACK"))
+                .andExpect(jsonPath("$.suggestion.authors").isEmpty())
+                .andReturn().getResponse().getContentAsString()
+                .transform(body -> objectMapper.readTree(body).get("id").asString());
+
+        assertThat(row(UUID.fromString(id))).containsEntry("error_message", "Model returned no response.");
     }
 
     @Test

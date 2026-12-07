@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -48,9 +47,6 @@ public class JwtLoginFilter extends UsernamePasswordAuthenticationFilter {
     }
     @Override
     public Authentication attemptAuthentication(HttpServletRequest request, HttpServletResponse response) throws AuthenticationException {
-        if (!request.getMethod().equalsIgnoreCase("POST")) {
-            throw new AuthenticationServiceException("Unsupported method: " + request.getMethod());
-        }
         try {
             LoginUserRequest loginRequest = mapper.readValue(request.getInputStream(), LoginUserRequest.class);
             if (loginRequest == null || loginRequest.username() == null || loginRequest.password() == null) {

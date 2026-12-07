@@ -132,4 +132,17 @@ class FileValidatorTest {
         assertRejected("Image is not valid",
                 () -> validator.validateCoverImage(file("not an image".getBytes(StandardCharsets.US_ASCII))));
     }
+
+    @Test
+    void missingCoverRejected() {
+        assertRejected("Cover image is required", () -> validator.validateCoverImage(null));
+        assertRejected("Cover image is required", () -> validator.validateCoverImage(file(new byte[0])));
+    }
+
+    @Test
+    void coverOverMaxSizeRejectedBeforeDecoding() {
+        ReflectionTestUtils.setField(validator, "maxCoverSize", DataSize.ofBytes(10));
+        assertRejected("Cover image exceeds maximum size of 0MB",
+                () -> validator.validateCoverImage(file(new byte[11])));
+    }
 }

@@ -16,6 +16,6 @@ public interface PhysicalBookService {
     Page<PhysicalBookResponse> getAllPhysicalBooks(BookFilter filter, Pageable pageable);
     void deletePhysicalBook(UUID id);
     BookFilterOptions getFilterOptions();
-    void refreshFilterOptions();
+    BookFilterOptions refreshFilterOptions();
     boolean exists(UUID id);
 }

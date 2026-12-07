@@ -99,8 +99,8 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     @Override
     @Transactional(readOnly = true)
     @CachePut(value = FILTER_OPTIONS_CACHE)
-    public void refreshFilterOptions() {
-        loadFilterOptions();
+    public BookFilterOptions refreshFilterOptions() {
+        return loadFilterOptions();
     }
 
     private BookFilterOptions loadFilterOptions() {

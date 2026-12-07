@@ -105,8 +105,8 @@ public class PhysicalBookServiceImpl implements PhysicalBookService {
     @Override
     @Transactional(readOnly = true)
     @CachePut(value = FILTER_OPTIONS_CACHE)
-    public void refreshFilterOptions() {
-        loadFilterOptions();
+    public BookFilterOptions refreshFilterOptions() {
+        return loadFilterOptions();
     }
 
     private BookFilterOptions loadFilterOptions() {
