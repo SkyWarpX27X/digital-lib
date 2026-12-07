@@ -52,6 +52,7 @@ dependencies {
 	implementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.11.0")
 	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
 	implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
+	implementation("org.springframework.boot:spring-boot-starter-batch-jdbc")
 	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
 	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 	runtimeOnly("org.postgresql:postgresql")
@@ -62,6 +63,7 @@ dependencies {
 	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testImplementation("com.microsoft.playwright:playwright:1.57.0")
 	testImplementation("org.springframework.security:spring-security-test")
+	testImplementation("org.springframework.batch:spring-batch-test")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
