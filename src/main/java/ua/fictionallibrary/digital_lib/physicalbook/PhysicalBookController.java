@@ -9,15 +9,22 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
+import ua.fictionallibrary.digital_lib.common.JobStarted;
 import ua.fictionallibrary.digital_lib.common.OnCreate;
 import ua.fictionallibrary.digital_lib.common.OnUpdate;
+import ua.fictionallibrary.digital_lib.security.AppUserDetails;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import ua.fictionallibrary.digital_lib.physicalbook.dto.ImportErrorResponse;
+import ua.fictionallibrary.digital_lib.physicalbook.dto.ImportStatusResponse;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookRequest;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookResponse;
 
@@ -30,9 +37,11 @@ import java.util.*;
 @SecurityRequirement(name = "bearerAuth")
 public class PhysicalBookController {
     private final PhysicalBookService service;
+    private final PhysicalBookImportService importService;
 
-    public PhysicalBookController(PhysicalBookService service) {
+    public PhysicalBookController(PhysicalBookService service, PhysicalBookImportService importService) {
         this.service = service;
+        this.importService = importService;
     }
 
     @GetMapping("/{id}")
@@ -89,4 +98,29 @@ public class PhysicalBookController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Запустити імпорт фізичних книг з CSV")
+    @ApiResponse(responseCode = "202", description = "Імпорт запущено")
+    @ApiResponse(responseCode = "422", description = "Файл порожній, не .csv або завеликий", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<JobStarted> startImport(@RequestPart("file") MultipartFile file,
+                                                  @AuthenticationPrincipal AppUserDetails user) {
+        return ResponseEntity.accepted().body(importService.startImport(file, user.getId()));
+    }
+
+    @GetMapping("/import/{executionId}")
+    @Operation(summary = "Отримати стан імпорту")
+    @ApiResponse(responseCode = "200", description = "Стан імпорту")
+    @ApiResponse(responseCode = "404", description = "Імпорт не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<ImportStatusResponse> getImportStatus(@PathVariable long executionId) {
+        return ResponseEntity.ok(importService.getStatus(executionId));
+    }
+
+    @GetMapping("/import/{executionId}/errors")
+    @Operation(summary = "Отримати пропущені рядки імпорту")
+    @ApiResponse(responseCode = "200", description = "Сторінку помилок отримано")
+    @ApiResponse(responseCode = "404", description = "Імпорт не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<PagedModel<ImportErrorResponse>> getImportErrors(@PathVariable long executionId,
+                                                                          @ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(new PagedModel<>(importService.getErrors(executionId, pageable)));
+    }
 }

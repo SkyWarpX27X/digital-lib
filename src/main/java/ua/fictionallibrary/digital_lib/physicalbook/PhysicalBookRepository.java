@@ -51,6 +51,12 @@ public interface PhysicalBookRepository extends JpaRepository<PhysicalBook, UUID
     @Query("SELECT DISTINCT b.resourceType FROM PhysicalBook b ORDER BY b.resourceType")
     List<String> findDistinctResourceTypes();
 
+    @Query("""
+            SELECT new ua.fictionallibrary.digital_lib.physicalbook.BookAuthorRow(b.id, b.name, b.publishingYear, a.name)
+            FROM PhysicalBook b LEFT JOIN b.authors a
+            """)
+    List<BookAuthorRow> findAllBookAuthorRows();
+
     default Page<UUID> searchIds(BookFilter f, Pageable pageable) {
         return searchIds(f.name(), f.author(), f.topic(), f.yearFrom(), f.yearTo(), f.language(), f.resourceType(),
                 pageable);

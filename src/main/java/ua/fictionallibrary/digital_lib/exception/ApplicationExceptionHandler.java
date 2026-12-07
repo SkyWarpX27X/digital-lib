@@ -87,4 +87,14 @@ public class ApplicationExceptionHandler {
         problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
         return problemDetail;
     }
+
+    @ExceptionHandler(JobNotCompletedException.class)
+    public ProblemDetail handleJobNotCompleted(JobNotCompletedException e) {
+        log.warn("Job not completed: {}", e.getMessage());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problemDetail.setTitle("Job not completed");
+        problemDetail.setType(URI.create("urn:problem-type:business-rule-error"));
+        problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
+        return problemDetail;
+    }
 }
