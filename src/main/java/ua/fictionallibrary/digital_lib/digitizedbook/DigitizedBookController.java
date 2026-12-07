@@ -22,16 +22,19 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
+import ua.fictionallibrary.digital_lib.common.JobStarted;
 import ua.fictionallibrary.digital_lib.common.OnCreate;
 import ua.fictionallibrary.digital_lib.common.OnUpdate;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
+import ua.fictionallibrary.digital_lib.digitizedbook.dto.ExportStatusResponse;
 
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.StoredFile;
 import ua.fictionallibrary.digital_lib.security.AppUserDetails;
 import ua.fictionallibrary.digital_lib.security.Viewer;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @RestController
@@ -39,9 +42,44 @@ import java.util.UUID;
 @Tag(name = "Оцифровані книги", description = "Керування створенням, редагуванням, видаленням та отриманням оцифрованих книг")
 public class DigitizedBookController {
     private final DigitizedBookService service;
+    private final DigitizedBookExportService exportService;
 
-    public DigitizedBookController(DigitizedBookService service) {
+    public DigitizedBookController(DigitizedBookService service, DigitizedBookExportService exportService) {
         this.service = service;
+        this.exportService = exportService;
+    }
+
+    @PostMapping("/export")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Запустити експорт каталогу оцифрованих книг у CSV",
+            description = "Лише метадані й посилання на сторінку книги.")
+    @ApiResponse(responseCode = "202", description = "Експорт запущено")
+    public ResponseEntity<JobStarted> startExport(@AuthenticationPrincipal AppUserDetails user) {
+        return ResponseEntity.accepted().body(exportService.startExport(user.getId()));
+    }
+
+    @GetMapping("/export/{executionId}")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Отримати стан експорту")
+    @ApiResponse(responseCode = "200", description = "Стан експорту")
+    @ApiResponse(responseCode = "404", description = "Експорт не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<ExportStatusResponse> getExportStatus(@PathVariable long executionId) {
+        return ResponseEntity.ok(exportService.getStatus(executionId));
+    }
+
+    @GetMapping("/export/{executionId}/file")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Завантажити CSV експорту")
+    @ApiResponse(responseCode = "200", description = "CSV-файл каталогу", content = @Content(mediaType = "text/csv"))
+    @ApiResponse(responseCode = "404", description = "Експорт не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Експорт ще не завершено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<InputStreamResource> getExportFile(@PathVariable long executionId) {
+        StoredFile file = exportService.getFile(executionId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("digitized-books-" + LocalDate.now() + ".csv").build().toString())
+                .body(new InputStreamResource(file.data()));
     }
 
     //TODO: add pdf/cover updates

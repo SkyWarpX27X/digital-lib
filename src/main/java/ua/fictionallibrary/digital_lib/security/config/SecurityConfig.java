@@ -73,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT,    "/api/v1/physical-books/{id}").hasAnyRole(BOOK_DELIVERY, ADMIN)
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/physical-books/{id}").hasRole(ADMIN)
 
+                        .requestMatchers(HttpMethod.POST,   "/api/v1/digitized-books/export").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
+                        .requestMatchers(HttpMethod.GET,    "/api/v1/digitized-books/export/**").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
                         .requestMatchers(HttpMethod.GET,    "/api/v1/digitized-books/**").permitAll()
                         .requestMatchers(HttpMethod.POST,   "/api/v1/digitized-books").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
                         .requestMatchers(HttpMethod.PUT,    "/api/v1/digitized-books/{id}").hasAnyRole(DIGITAL_ARCHIVE, BOOK_DELIVERY, ADMIN)
