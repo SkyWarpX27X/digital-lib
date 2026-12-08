@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Page } from '../api'
+import { reportLoadError, type Page } from '../api'
 import Layout from '../components/Layout'
 import Pagination, { usePage } from '../components/Pagination'
 import { getCoverAnalyses, type AnalysisStatus, type CoverAnalysis } from '../coverAnalyses'
@@ -15,7 +15,7 @@ export default function CoverAnalysesPage() {
 
   useEffect(() => {
     let stale = false
-    getCoverAnalyses({ page, size: PAGE_SIZE, status: status || undefined }).then(result => { if (!stale) setData(result) })
+    getCoverAnalyses({ page, size: PAGE_SIZE, status: status || undefined }).then(result => { if (!stale) setData(result) }).catch(reportLoadError)
     return () => { stale = true }
   }, [page, status])
 

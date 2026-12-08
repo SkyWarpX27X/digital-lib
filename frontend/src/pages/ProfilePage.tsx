@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { api, ApiError } from '../api'
+import { api, ApiError, reportLoadError } from '../api'
 import type { Bookmark, DigitizedBook } from '../digitizedBooks'
 import { ROLE_LABELS, useAuth, type Role } from '../auth/AuthContext'
 import Layout from '../components/Layout'
@@ -54,7 +54,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile>()
 
   useEffect(() => {
-    api<UserProfile>(`/api/v1/users/${user!.id}`).then(setProfile)
+    api<UserProfile>(`/api/v1/users/${user!.id}`).then(setProfile).catch(reportLoadError)
   }, [user])
 
   return (
@@ -86,7 +86,7 @@ function FavoritesSection() {
   const [books, setBooks] = useState<DigitizedBook[]>()
 
   useEffect(() => {
-    api<DigitizedBook[]>('/api/v1/favorites').then(setBooks)
+    api<DigitizedBook[]>('/api/v1/favorites').then(setBooks).catch(reportLoadError)
   }, [])
 
   const remove = async (id: string) => {
@@ -125,7 +125,7 @@ function BookmarksSection() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>()
 
   useEffect(() => {
-    api<Bookmark[]>('/api/v1/bookmark').then(setBookmarks)
+    api<Bookmark[]>('/api/v1/bookmark').then(setBookmarks).catch(reportLoadError)
   }, [])
 
   const remove = async (bookmark: Bookmark) => {

@@ -35,8 +35,11 @@ public class LibraryCardServiceImpl implements LibraryCardService {
     @Override
     @Transactional(readOnly = true)
     public LibraryCardResponse getLibraryCard(UUID userId) {
+        return toResponse(findCardOrThrow(userId));
+    }
+
+    private LibraryCard findCardOrThrow(UUID userId) {
         return libraryCardRepository.findByOwnerId(userId)
-                .map(this::toResponse)
                 .orElseThrow(() -> new DataNotFoundException("Library card for user id " + userId + " doesn't exist"));
     }
 
@@ -77,8 +80,7 @@ public class LibraryCardServiceImpl implements LibraryCardService {
     @Transactional
     @AuditAction
     public LibraryCardResponse updateLibraryCard(UUID userId, LibraryCardRequest card) {
-        LibraryCard existing = libraryCardRepository.findByOwnerId(userId)
-                .orElseThrow(() -> new DataNotFoundException("Digital card for user " + userId + " doesn't exist"));
+        LibraryCard existing = findCardOrThrow(userId);
         existing.setEmail(card.email());
         existing.setPostCode(card.postcode());
         existing.setBirthYear(card.birthYear());
@@ -92,9 +94,7 @@ public class LibraryCardServiceImpl implements LibraryCardService {
     @Override
     @Transactional(readOnly = true)
     public String getEmail(UUID userId) {
-        return libraryCardRepository.findByOwnerId(userId)
-                .map(LibraryCard::getEmail)
-                .orElseThrow(() -> new DataNotFoundException("Library card for user id " + userId + " doesn't exist"));
+        return findCardOrThrow(userId).getEmail();
     }
 
     @Override

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { api, type Page } from '../api'
+import { api, reportLoadError, type Page } from '../api'
 
 /**
  * Current page (0-based) kept in the URL as `?page=N` (1-based), so Back and links work.
@@ -43,7 +43,7 @@ export function usePageData<T>(url: string | null): [Page<T> | null, Dispatch<Se
   useEffect(() => {
     if (url === null) return
     let stale = false
-    api<Page<T>>(url).then(result => { if (!stale) setData(result) })
+    api<Page<T>>(url).then(result => { if (!stale) setData(result) }).catch(reportLoadError)
     return () => { stale = true }
   }, [url])
   return [data, setData]

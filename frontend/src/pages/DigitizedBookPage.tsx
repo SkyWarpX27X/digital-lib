@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, ApiError } from '../api'
+import { api, ApiError, reportLoadError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { REDIRECT_KEY } from '../auth/guards'
 import BookCover from '../components/BookCover'
@@ -36,10 +36,10 @@ export default function DigitizedBookPage() {
   const bookmarkUrl = `/api/v1/bookmark/${user?.id}/${id}`
   useEffect(() => {
     if (!reader) return
-    api<DigitizedBook[]>('/api/v1/favorites').then(list => setIsFavorite(list.some(b => b.id === id)))
+    api<DigitizedBook[]>('/api/v1/favorites').then(list => setIsFavorite(list.some(b => b.id === id))).catch(reportLoadError)
     api<Bookmark>(bookmarkUrl).then(b => setBookmarkPage(b.pageNumber), e => {
-      if (!(e instanceof ApiError) || e.status !== 404) throw e
-      setBookmarkPage(null)
+      if (e instanceof ApiError && e.status === 404) setBookmarkPage(null)
+      else reportLoadError(e)
     })
   }, [reader, id, bookmarkUrl])
 

@@ -42,7 +42,6 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.when;
 
 public class AuditLogIT extends AbstractFlowIT {
 
@@ -112,7 +111,7 @@ public class AuditLogIT extends AbstractFlowIT {
     }
 
     @Test
-    void addDigitizedBook_storageFailure_failedAuditRowSurvivesRollback() throws IOException {
+    void addDigitizedBook_storageFailure_failedAuditRowSurvivesRollback() {
         String username = loginAs(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
         UUID physicalBookId = UUID.randomUUID();
         doThrow(new RuntimeException("s3 down")).when(fileStorageService).store(anyString(), any(), anyLong(), anyString());

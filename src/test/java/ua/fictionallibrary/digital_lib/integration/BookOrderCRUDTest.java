@@ -104,7 +104,6 @@ public class BookOrderCRUDTest extends AbstractIT {
     @Test
     void create_withoutLibraryCard_shouldReturn422() throws Exception {
         String username = createUser(UserRole.READER);
-        UUID userId = idOf(username);
 
         mockMvc.perform(post(URL)
                         .with(bearerFor(username))

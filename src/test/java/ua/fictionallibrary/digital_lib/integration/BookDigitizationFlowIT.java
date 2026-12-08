@@ -9,20 +9,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.result.MockMvcResultHandlers;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import ua.fictionallibrary.digital_lib.bookorder.dto.BookOrderRequest;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookRequest;
-import ua.fictionallibrary.digital_lib.support.IntegrationTest;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 import ua.fictionallibrary.digital_lib.user.dto.LibraryCardRequest;
 import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.time.Duration;
 import java.time.Year;
 import java.util.List;
@@ -157,9 +150,8 @@ public class BookDigitizationFlowIT extends AbstractFlowIT {
     @Test
     @Order(11)
     void createPhysicalBook_storedRowAsBookDelivery() throws Exception {
-        String body = post("/api/v1/physical-books", validPhysicalBook(), asBookDeliveryDepartment())
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+        post("/api/v1/physical-books", validPhysicalBook(), asBookDeliveryDepartment())
+                .andExpect(status().isCreated());
         physicalBookId = jdbc.sql("SELECT id FROM " + PHYSICAL_BOOKS + " WHERE name = :name")
                 .param("name", "Тигролови").query(UUID.class).single();
 
@@ -282,10 +274,6 @@ public class BookDigitizationFlowIT extends AbstractFlowIT {
     private boolean orderIsOpen() {
         return jdbc.sql("SELECT is_open FROM " + BOOK_ORDERS + " WHERE id = :id")
                 .param("id", bookOrderId).query(Boolean.class).single();
-    }
-
-    private void delete(String table, String column, UUID id) {
-        jdbc.sql("DELETE FROM " + table + " WHERE " + column + " = :id").param("id", id).update();
     }
 
     private LibraryCardRequest validCard() {

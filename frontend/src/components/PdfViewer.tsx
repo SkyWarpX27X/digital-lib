@@ -62,7 +62,7 @@ export default function PdfViewer({ url, fileName = 'book', initialPage = 1, boo
         transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
       })
       renderTask.promise.catch(() => {})
-    })
+    }).catch(() => setError(true))
     return () => {
       cancelled = true
       renderTask?.cancel()

@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class UserServiceImpl implements UserService {
+    private static final String SURNAME = "surname";
 
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -46,8 +47,8 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public Page<UserResponse> getAllUsers(@Nullable UserRole role, @Nullable String q, Pageable pageable) {
-        Pageable sorted = PageRequests.sorted(pageable, Sort.by("surname", "name"),
-                Map.of("surname", "surname", "username", "username"));
+        Pageable sorted = PageRequests.sorted(pageable, Sort.by(SURNAME, "name"),
+                Map.of(SURNAME, SURNAME, "username", "username"));
         return userRepository.search(role, (q == null || q.isBlank()) ? null : q.trim(), sorted).map(this::toResponse);
     }
 

@@ -84,8 +84,11 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     @Transactional(readOnly = true)
     public DigitizedBookResponse getDigitizedBook(UUID id, @Nullable Viewer viewer) {
         boolean canReadCopyrighted = canReadCopyrighted(viewer);
+        return toResponse(findOrThrow(id), canReadCopyrighted);
+    }
+
+    private DigitizedBook findOrThrow(UUID id) {
         return repository.findById(id)
-                .map(book -> toResponse(book, canReadCopyrighted))
                 .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
     }
 
@@ -136,7 +139,8 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
         String coverFormat = (cover != null && !cover.isEmpty()) ? fileValidator.validateCoverImage(cover) : null;
         String base = STORAGE_PREFIX + UUID.randomUUID();
         String pdfKey = base + "/book.pdf";
-        String coverKey = coverFormat == null ? null : base + "/cover." + (coverFormat.equals("image/png") ? "png" : "jpg");
+        String coverExtension = "image/png".equals(coverFormat) ? "png" : "jpg";
+        String coverKey = coverFormat == null ? null : base + "/cover." + coverExtension;
         upload(pdfKey, pdf, "application/pdf");
         if (coverKey != null)
             upload(coverKey, cover, coverFormat);
@@ -225,8 +229,7 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
 
     @Override
     public StoredFile getPdf(UUID id, @Nullable Viewer viewer) {
-        DigitizedBook book = repository.findById(id)
-                .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
+        DigitizedBook book = findOrThrow(id);
         if (book.isCopyrighted() && !canReadCopyrighted(viewer))
             throw new AccessDeniedException("Copyrighted book is available only to staff and readers with a library card");
         return new StoredFile(fileStorageService.load(book.getPdfKey()), "application/pdf");
@@ -234,15 +237,12 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
 
     @Override
     public URL getPdfDownloadUrl(UUID id, Duration ttl) {
-        DigitizedBook book = repository.findById(id)
-                .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
-        return fileStorageService.presignedUrl(book.getPdfKey(), ttl);
+        return fileStorageService.presignedUrl(findOrThrow(id).getPdfKey(), ttl);
     }
 
     @Override
     public StoredFile getCover(UUID id) {
-        DigitizedBook book = repository.findById(id)
-                .orElseThrow(() -> new DataNotFoundException("Not found digitized book with id " + id));
+        DigitizedBook book = findOrThrow(id);
         if (book.getCoverKey() == null)
             throw new DataNotFoundException("Digitized book with id " + id + " has no cover");
         return new StoredFile(fileStorageService.load(book.getCoverKey()), book.getCoverContentType());

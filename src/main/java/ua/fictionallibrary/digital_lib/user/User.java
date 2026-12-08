@@ -1,18 +1,12 @@
 package ua.fictionallibrary.digital_lib.user;
 
 import jakarta.persistence.*;
-import org.jspecify.annotations.NullMarked;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
-import java.util.Collection;
-import java.util.List;
 import java.util.UUID;
 
 @Entity
 @Table(name = "users")
-public class User implements UserDetails {
+public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -64,8 +58,6 @@ public class User implements UserDetails {
         this.id = id;
     }
 
-    @Override
-    @NullMarked
     public String getUsername() {
         return username;
     }
@@ -74,13 +66,6 @@ public class User implements UserDetails {
         this.username = login;
     }
 
-    @Override
-    @NullMarked
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
-    }
-
-    @Override
     public String getPassword() {
         return password;
     }
@@ -135,9 +120,5 @@ public class User implements UserDetails {
 
     public void setLibraryCard(LibraryCard libraryCard) {
         this.libraryCard = libraryCard;
-    }
-
-    public void removeLibraryCard(LibraryCard libraryCard) {
-        this.libraryCard = null;
     }
 }

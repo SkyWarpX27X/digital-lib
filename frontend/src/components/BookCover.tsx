@@ -2,7 +2,7 @@ const COLORS = ['#2b44c4', '#16181d', '#7a3324', '#1f5c45', '#e5dccb', '#4a2a6b'
 
 function colorFor(id: string) {
   let hash = 0
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0
+  for (const char of id) hash = Math.imul(hash, 31) + char.charCodeAt(0)
   return COLORS[Math.abs(hash) % COLORS.length]
 }
 

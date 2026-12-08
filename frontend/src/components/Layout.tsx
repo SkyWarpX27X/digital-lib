@@ -1,4 +1,5 @@
-import { startTransition, type ReactNode } from 'react'
+import { startTransition, useEffect, useState, type ReactNode } from 'react'
+import { LOAD_ERROR_EVENT } from '../api'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { REDIRECT_KEY } from '../auth/guards'
@@ -11,6 +12,14 @@ export default function Layout({ children, narrow = false }: { children: ReactNo
   const navigate = useNavigate()
 
   const location = useLocation()
+
+  const [loadFailed, setLoadFailed] = useState(false)
+  useEffect(() => {
+    const show = () => setLoadFailed(true)
+    window.addEventListener(LOAD_ERROR_EVENT, show)
+    return () => window.removeEventListener(LOAD_ERROR_EVENT, show)
+  }, [])
+  useEffect(() => setLoadFailed(false), [location.pathname])
 
   const handleLogout = () => {
     // the router navigates in a transition; logging out in the same one commits both together, otherwise
@@ -63,7 +72,12 @@ export default function Layout({ children, narrow = false }: { children: ReactNo
         )}
       </aside>
 
-      <main className={narrow ? 'content content--narrow' : 'content'}>{children}</main>
+      <main className={narrow ? 'content content--narrow' : 'content'}>
+        {loadFailed && <div className="alert alert--error" role="alert">
+          Не вдалося завантажити дані. Спробуйте оновити сторінку.
+        </div>}
+        {children}
+      </main>
     </div>
   )
 }

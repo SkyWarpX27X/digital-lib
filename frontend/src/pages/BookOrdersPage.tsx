@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { api, ApiError } from '../api'
+import { api, ApiError, reportLoadError } from '../api'
 import { useAuth } from '../auth/AuthContext'
 import { STAFF_ROLES, type BookOrder } from '../bookOrders'
 import Layout from '../components/Layout'
@@ -29,7 +29,7 @@ export default function BookOrdersPage() {
   // Reader: own orders — a short list, filtered here.
   const [myOrders, setMyOrders] = useState<BookOrder[] | null>(null)
   useEffect(() => {
-    if (!staff) api<BookOrder[]>('/api/v1/book-orders/my').then(setMyOrders)
+    if (!staff) api<BookOrder[]>('/api/v1/book-orders/my').then(setMyOrders).catch(reportLoadError)
   }, [staff])
 
   const orders = staff ? data?.content ?? null : myOrders

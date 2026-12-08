@@ -6,7 +6,6 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBook;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookResponse;
 import ua.fictionallibrary.digital_lib.security.AuthResponse;
 import ua.fictionallibrary.digital_lib.support.E2ETest;

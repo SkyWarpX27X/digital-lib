@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { api } from '../api'
+import { api, reportLoadError } from '../api'
 
 type Field = 'name' | 'author' | 'topic' | 'yearFrom' | 'yearTo' | 'language' | 'resourceType'
 
@@ -30,7 +30,7 @@ export default function BookFilters({ onChange, optionsUrl, children }: {
   const [options, setOptions] = useState<FilterOptions>({ topics: [], languages: [], resourceTypes: [] })
 
   useEffect(() => {
-    api<FilterOptions>(optionsUrl).then(setOptions)
+    api<FilterOptions>(optionsUrl).then(setOptions).catch(reportLoadError)
   }, [optionsUrl])
 
   useEffect(() => {

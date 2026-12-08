@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class BookOrderServiceImpl implements BookOrderService {
+    private static final String CREATED_AT = "createdAt";
 
     private final BookOrderRepository bookOrderRepository;
     private final UserRepository userRepository;
@@ -82,8 +83,8 @@ public class BookOrderServiceImpl implements BookOrderService {
     @Override
     @Transactional(readOnly = true)
     public Page<BookOrderResponse> getBookOrders(boolean onlyOpen, @Nullable String q, Pageable pageable) {
-        Pageable sorted = PageRequests.sorted(pageable, Sort.by(Sort.Order.desc("createdAt").nullsLast()),
-                Map.of("createdAt", "createdAt", "bookName", "bookName"));
+        Pageable sorted = PageRequests.sorted(pageable, Sort.by(Sort.Order.desc(CREATED_AT).nullsLast()),
+                Map.of(CREATED_AT, CREATED_AT, "bookName", "bookName"));
         String query = (q == null || q.isBlank()) ? null : q.trim();
         return bookOrderRepository.findBooks(onlyOpen, query, sorted).map(this::toResponse);
     }

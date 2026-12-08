@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, ApiError } from '../api'
+import { api, ApiError, reportLoadError } from '../api'
 import AnalyzeCoverButton from '../components/AnalyzeCoverButton'
 import BookSearchSelect from '../components/BookSearchSelect'
 import Layout from '../components/Layout'
@@ -84,12 +84,12 @@ export default function DigitizedBookFormPage() {
       api<PhysicalBook>(`/api/v1/physical-books/${preselected}`).then(book => {
         setPhysicalBook(book)
         setForm(current => ({ ...current, ...fromPhysical(book) }))
-      })
+      }).catch(reportLoadError)
     } else {
       api<DigitizedBook>(`/api/v1/digitized-books/${id}`).then(({ coverUrl, pdfUrl: _, canRead: __, ...book }) => {
         setForm({ ...EMPTY_FORM, ...book, authors: book.authors.join(', ') })
         setCoverPreview(coverUrl)
-      })
+      }).catch(reportLoadError)
     }
   }, [creating, id, preselected])
 
