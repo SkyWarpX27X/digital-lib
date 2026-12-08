@@ -123,6 +123,11 @@ export default function BookOrdersPage() {
               </td>
             </tr>
           ))}
+          {!orders && (
+            <tr className="table__empty">
+              <td colSpan={staff ? 6 : 5}>Завантаження…</td>
+            </tr>
+          )}
           {orders && visible.length === 0 && (
             <tr className="table__empty">
               <td colSpan={staff ? 6 : 5}>Замовлення відсутні</td>

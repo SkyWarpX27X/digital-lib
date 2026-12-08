@@ -95,6 +95,20 @@ public class PhysicalBookCRUDTest extends AbstractIT {
     }
 
     @Test
+    void create_asDigitalArchive_shouldStoreRow() throws Exception {
+        String name = uniqueName();
+
+        mockMvc.perform(post(URL)
+                        .with(asDigitalArchiveDepartment())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bookJson(name, List.of("Some Author"), Year.of(1950), "Книга")))
+                .andExpect(status().isCreated());
+        flush();
+
+        assertThat(countByName(name)).isOne();
+    }
+
+    @Test
     void create_asReader_shouldReturn403() throws Exception {
         String name = uniqueName();
 

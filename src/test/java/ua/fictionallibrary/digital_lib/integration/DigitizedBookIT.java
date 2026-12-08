@@ -223,6 +223,13 @@ public class DigitizedBookIT extends AbstractIT {
     }
 
     @Test
+    void getById_invalidId_shouldReturn400() throws Exception {
+        mockMvc.perform(get(URL + "/{id}", "not-a-uuid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("urn:problem-type:validation-error"));
+    }
+
+    @Test
     void getById_unknown_shouldReturn404() throws Exception {
         mockMvc.perform(get(URL + "/{id}", UUID.randomUUID()))
                 .andExpect(status().isNotFound());

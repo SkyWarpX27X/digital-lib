@@ -27,7 +27,7 @@ export default function PhysicalBooksPage() {
         <div className="filters">
           {hasAnyRole(...EDITOR_ROLES) &&
             <Link className="btn btn--secondary" to="/physical-books/import">Імпорт з CSV</Link>}
-          {hasAnyRole('BOOK_DELIVERY_DEPARTMENT', 'ADMIN') &&
+          {hasAnyRole(...EDITOR_ROLES) &&
             <Link className="btn btn--primary" to="/physical-books/new">Додати фізичну книгу</Link>}
         </div>
       </div>
@@ -48,7 +48,10 @@ export default function PhysicalBooksPage() {
           <tbody>
           {books?.map(book => (
             <tr key={book.id}>
-              <td className="table__primary">{book.name}</td>
+              <td>
+                <div className="table__primary">{book.name}</div>
+                {book.description && <div className="field__hint">{book.description}</div>}
+              </td>
               <td>{book.authors.join(', ')}</td>
               <td>{book.topic}</td>
               <td>{book.publishingYear}</td>
@@ -56,6 +59,11 @@ export default function PhysicalBooksPage() {
               <td>{book.resourceType}</td>
             </tr>
           ))}
+          {!data && (
+            <tr className="table__empty">
+              <td colSpan={6}>Завантаження…</td>
+            </tr>
+          )}
           {books?.length === 0 && (
             <tr className="table__empty">
               <td colSpan={6}>Книги відсутні</td>

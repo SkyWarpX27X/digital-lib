@@ -153,6 +153,11 @@ export default function DigitizedBooksPage() {
               )}
             </tr>
           ))}
+          {!data && (
+            <tr className="table__empty">
+              <td colSpan={canEdit ? 7 : 6}>Завантаження…</td>
+            </tr>
+          )}
           {books?.length === 0 && (
             <tr className="table__empty">
               <td colSpan={canEdit ? 7 : 6}>Книги відсутні</td>

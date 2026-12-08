@@ -34,7 +34,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/physical-books" element={<RequireAuth><PhysicalBooksPage /></RequireAuth>} />
           <Route path="/physical-books/new" element={
             <RequireAuth>
-              <RequireRole roles={['BOOK_DELIVERY_DEPARTMENT', 'ADMIN']}><AddPhysicalBookPage /></RequireRole>
+              <RequireRole roles={[...EDITOR_ROLES]}><AddPhysicalBookPage /></RequireRole>
             </RequireAuth>
           } />
           <Route path="/physical-books/import" element={

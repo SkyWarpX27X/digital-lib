@@ -14,7 +14,7 @@ import { TypeBadge } from './DigitizedBooksPage'
 export default function DigitizedBookPage() {
   const { id } = useParams()
   const [book, setBook] = useState<DigitizedBook | null>(null)
-  const [status, setStatus] = useState<number>()
+  const [loadError, setLoadError] = useState<ApiError>()
   const { user, hasAnyRole } = useAuth()
   const reader = hasAnyRole('READER')
   const readerRef = useRef<HTMLDivElement>(null)
@@ -23,12 +23,13 @@ export default function DigitizedBookPage() {
   // null = no bookmark for this book yet
   const [bookmarkPage, setBookmarkPage] = useState<number | null>(null)
   const [message, setMessage] = useState<string>()
+  const [error, setError] = useState<string>()
   useTitle(book?.name ?? 'Оцифрована книга')
 
   useEffect(() => {
     api<DigitizedBook>(`/api/v1/digitized-books/${id}`).then(setBook, e => {
       if (!(e instanceof ApiError)) throw e
-      setStatus(e.status)
+      setLoadError(e)
     })
   }, [id])
 
@@ -42,33 +43,50 @@ export default function DigitizedBookPage() {
     })
   }, [reader, id, bookmarkUrl])
 
-  const toggleFavorite = async () => {
-    await api(`/api/v1/favorites/${id}`, { method: isFavorite ? 'DELETE' : 'PUT' })
-    setIsFavorite(!isFavorite)
+  // shows the outcome of a favorite/bookmark action instead of failing silently
+  const run = async (action: () => Promise<string | undefined>) => {
+    try {
+      const done = await action()
+      setError(undefined)
+      if (done) setMessage(done)
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      setMessage(undefined)
+      setError(e.detail)
+    }
   }
 
-  const saveBookmark = async (pageNumber: number) => {
-    if (bookmarkPage === pageNumber) return setMessage(`Закладка вже стоїть на сторінці ${pageNumber}`)
+  const toggleFavorite = () => run(async () => {
+    await api(`/api/v1/favorites/${id}`, { method: isFavorite ? 'DELETE' : 'PUT' })
+    setIsFavorite(!isFavorite)
+    return undefined
+  })
+
+  const saveBookmark = (pageNumber: number) => run(async () => {
+    if (bookmarkPage === pageNumber) return `Закладка вже стоїть на сторінці ${pageNumber}`
     if (bookmarkPage !== null && !window.confirm(
       `У вас уже є закладка в цій книзі на сторінці ${bookmarkPage}. Нова закладка на сторінці ${pageNumber} замінить її. Продовжити?`))
-      return
+      return undefined
     if (bookmarkPage === null)
       await api('/api/v1/bookmark', { method: 'POST', body: JSON.stringify({ bookId: id, pageNumber }) })
     else
       await api(bookmarkUrl, { method: 'PATCH', body: JSON.stringify({ pageNumber }) })
     setBookmarkPage(pageNumber)
-    setMessage(`Закладку збережено на сторінці ${pageNumber}`)
-  }
+    return `Закладку збережено на сторінці ${pageNumber}`
+  })
 
-  const removeBookmark = async () => {
-    if (!window.confirm(`Видалити закладку на сторінці ${bookmarkPage}?`)) return
+  const removeBookmark = () => run(async () => {
+    if (!window.confirm(`Видалити закладку на сторінці ${bookmarkPage}?`)) return undefined
     await api(bookmarkUrl, { method: 'DELETE' })
     setBookmarkPage(null)
-    setMessage('Закладку видалено')
-  }
+    return 'Закладку видалено'
+  })
 
-  if (status === 404) return <NotFoundPage />
-  if (!book) return <Layout>{null}</Layout>
+  if (loadError?.status === 404) return <NotFoundPage />
+  if (loadError) return <Layout><div className="alert alert--error" role="alert">
+    {loadError.status === 400 ? 'Некоректне посилання на книгу.' : 'Не вдалося завантажити книгу. Спробуйте пізніше.'}
+  </div></Layout>
+  if (!book) return <Layout><p className="page-subtitle">Завантаження…</p></Layout>
 
   return (
     <Layout>
@@ -85,17 +103,21 @@ export default function DigitizedBookPage() {
           </div>
           <h1 className="page-title">{book.name}</h1>
           <p className="book-hero__authors">{book.authors.join(', ')}</p>
+          {book.description && <p>{book.description}</p>}
 
           <dl className="card details">
             <div><dt>Рік публікації</dt><dd>{book.publishingYear}</dd></div>
             <div><dt>Мова</dt><dd>{book.language}</dd></div>
+            <div><dt>Тема</dt><dd>{book.topic || '—'}</dd></div>
             <div><dt>Тип ресурсу</dt><dd>{book.resourceType}</dd></div>
             <div><dt>Авторське право</dt><dd>{book.isCopyrighted ? 'Так' : 'Ні'}</dd></div>
           </dl>
 
           <div className="book-hero__actions">
-            <button className="btn btn--primary" type="button"
-                    onClick={() => readerRef.current?.scrollIntoView({ behavior: 'smooth' })}>Читати</button>
+            {book.pdfUrl && (
+              <button className="btn btn--primary" type="button"
+                      onClick={() => readerRef.current?.scrollIntoView({ behavior: 'smooth' })}>Читати</button>
+            )}
             {reader && (
               <button className="btn btn--secondary" type="button" aria-pressed={isFavorite} onClick={toggleFavorite}>
                 {isFavorite ? '♥ В улюбленому' : '♡ Додати в улюблене'}
@@ -107,8 +129,9 @@ export default function DigitizedBookPage() {
 
       <div ref={readerRef}>
         {message && <div className="alert alert--success" role="status">{message}</div>}
+        {error && <div className="alert alert--error" role="alert">{error}</div>}
         {book.pdfUrl
-          ? <PdfViewer url={book.pdfUrl} initialPage={initialPage}
+          ? <PdfViewer url={book.pdfUrl} fileName={book.name} initialPage={initialPage}
                        bookmarkPage={reader ? bookmarkPage : undefined}
                        onSaveBookmark={reader ? saveBookmark : undefined}
                        onRemoveBookmark={reader ? removeBookmark : undefined} />

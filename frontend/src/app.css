@@ -889,6 +889,10 @@ body {
     .content {
         padding: 24px 16px;
     }
+    
+    .card:has(> .table) {
+        overflow-x: auto;
+    }
 
     .form-layout {
         grid-template-columns: 1fr;

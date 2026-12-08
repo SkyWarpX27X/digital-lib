@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.net.URI;
@@ -83,6 +84,18 @@ public class ApplicationExceptionHandler {
         log.warn("Invalid sort: {}", e.getMessage());
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
         problemDetail.setTitle("Invalid sort");
+        problemDetail.setType(URI.create("urn:problem-type:validation-error"));
+        problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
+        return problemDetail;
+    }
+
+    // e.g. a non-UUID {id} in the path: a client error, not a 500
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        log.warn("Invalid value for parameter '{}': {}", e.getName(), e.getValue());
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Invalid value for parameter '" + e.getName() + "'");
+        problemDetail.setTitle("Invalid parameter");
         problemDetail.setType(URI.create("urn:problem-type:validation-error"));
         problemDetail.setProperty(TIMESTAMP_PROPERTY_NAME, Instant.now());
         return problemDetail;
