@@ -27,7 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -61,61 +62,63 @@ class PhysicalBookServiceImplTest {
     }
 
     @Test
-    void successfullyCreateBook() {
+    void addPhysicalBook_validRequest_savesBook() {
         PhysicalBook book = entity();
         UUID bookId = book.getId();
         when(authorService.findOrCreate(any())).thenReturn(Set.of(new Author("Petro Severino")));
         when(repository.save(any(PhysicalBook.class))).thenAnswer(i -> i.getArgument(0));
 
         PhysicalBookResponse response = service.addPhysicalBook(request(Year.of(1660)));
-        assertNotNull(response);
-        assertEquals(bookId, response.id());
-        assertEquals("Idea medicinae philosophicae", response.name());
-        assertEquals(List.of("Petro Severino"), response.authors());
-        assertEquals("description", response.description());
-        assertEquals("Історія медицини", response.topic());
-        assertEquals(Year.of(1660), response.publishingYear());
-        assertEquals("lat", response.language());
-        assertEquals("Стародрук", response.resourceType());
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(bookId);
+        assertThat(response.name()).isEqualTo("Idea medicinae philosophicae");
+        assertThat(response.authors()).isEqualTo(List.of("Petro Severino"));
+        assertThat(response.description()).isEqualTo("description");
+        assertThat(response.topic()).isEqualTo("Історія медицини");
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1660));
+        assertThat(response.language()).isEqualTo("lat");
+        assertThat(response.resourceType()).isEqualTo("Стародрук");
 
         verify(repository).save(any(PhysicalBook.class));
         ArgumentCaptor<PhysicalBookAddedEvent> eventCaptor = ArgumentCaptor.forClass(PhysicalBookAddedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertEquals(bookId, eventCaptor.getValue().id());
+        assertThat(eventCaptor.getValue().id()).isEqualTo(bookId);
     }
 
     @Test
-    void tryToAddBookWithInvalidResourceType() {
+    void addPhysicalBook_invalidResourceType_throws() {
         when(authorService.findOrCreate(any())).thenReturn(Set.of(new Author("Petro Severino")));
 
-        assertThrows(IllegalResourceTypeException.class, () -> service.addPhysicalBook(request(Year.of(2013))));
+        assertThatExceptionOfType(IllegalResourceTypeException.class)
+                .isThrownBy(() -> service.addPhysicalBook(request(Year.of(2013))));
         verify(repository, never()).save(any());
     }
 
     @Test
-    void successfullyGetBook(){
+    void getPhysicalBook_existing_returnsIt() {
         PhysicalBook book = entity();
         UUID bookId = book.getId();
         when(repository.findById(bookId)).thenReturn(Optional.of(book));
 
         PhysicalBookResponse response = service.getPhysicalBook(bookId);
-        assertNotNull(response);
-        assertEquals("Idea medicinae philosophicae", response.name());
-        assertEquals(List.of("Petro Severino"), response.authors());
-        assertEquals("description", response.description());
-        assertEquals("Історія медицини", response.topic());
-        assertEquals(Year.of(1660), response.publishingYear());
-        assertEquals("lat", response.language());
-        assertEquals("Стародрук", response.resourceType());
+        assertThat(response).isNotNull();
+        assertThat(response.name()).isEqualTo("Idea medicinae philosophicae");
+        assertThat(response.authors()).isEqualTo(List.of("Petro Severino"));
+        assertThat(response.description()).isEqualTo("description");
+        assertThat(response.topic()).isEqualTo("Історія медицини");
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1660));
+        assertThat(response.language()).isEqualTo("lat");
+        assertThat(response.resourceType()).isEqualTo("Стародрук");
 
         verify(repository).findById(bookId);
     }
 
     @Test
-    void tryToGetNonExistentBook(){
+    void getPhysicalBook_unknown_throwsNotFound() {
         when(repository.findById(any())).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.getPhysicalBook(UUID.randomUUID()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> service.getPhysicalBook(UUID.randomUUID()));
 
         verify(repository).findById(any());
     }

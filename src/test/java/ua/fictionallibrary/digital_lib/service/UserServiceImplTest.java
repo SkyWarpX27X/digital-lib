@@ -19,14 +19,15 @@ import ua.fictionallibrary.digital_lib.user.dto.UserRequest;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class UserServiceImplTest {
+class UserServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
@@ -38,7 +39,7 @@ public class UserServiceImplTest {
     private UserService service;
 
     @BeforeEach
-    public void setup() {
+    void setup() {
         service = new UserServiceImpl(userRepository, eventPublisher, passwordEncoder);
     }
 
@@ -53,7 +54,7 @@ public class UserServiceImplTest {
     }
 
     @Test
-    void successfullyAddedUser() {
+    void addUser_validRequest_savesUser() {
         final var userRequest = request(UserRole.READER, true);
         when(passwordEncoder.encode(userRequest.password())).thenReturn("encoded");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -61,12 +62,12 @@ public class UserServiceImplTest {
         final var response = service.addUser(userRequest, false);
 
         User user = savedUser();
-        assertNotNull(response);
-        assertEquals(userRequest.name(), response.name());
-        assertEquals(userRequest.surname(), response.surname());
-        assertEquals(userRequest.patronymic(), response.patronymic());
-        assertEquals(UserRole.READER, response.role());
-        assertEquals("encoded", user.getPassword());
+        assertThat(response).isNotNull();
+        assertThat(response.name()).isEqualTo(userRequest.name());
+        assertThat(response.surname()).isEqualTo(userRequest.surname());
+        assertThat(response.patronymic()).isEqualTo(userRequest.patronymic());
+        assertThat(response.role()).isEqualTo(UserRole.READER);
+        assertThat(user.getPassword()).isEqualTo("encoded");
     }
 
     @Test
@@ -77,8 +78,8 @@ public class UserServiceImplTest {
         service.addUser(request(UserRole.ADMIN, false), false);
 
         User user = savedUser();
-        assertEquals(UserRole.READER, user.getRole());
-        assertTrue(user.isActive());
+        assertThat(user.getRole()).isEqualTo(UserRole.READER);
+        assertThat(user.isActive()).isTrue();
     }
 
     @Test
@@ -89,8 +90,8 @@ public class UserServiceImplTest {
         service.addUser(request(UserRole.BOOK_DELIVERY_DEPARTMENT, false), true);
 
         User user = savedUser();
-        assertEquals(UserRole.BOOK_DELIVERY_DEPARTMENT, user.getRole());
-        assertFalse(user.isActive());
+        assertThat(user.getRole()).isEqualTo(UserRole.BOOK_DELIVERY_DEPARTMENT);
+        assertThat(user.isActive()).isFalse();
     }
 
     @Test
@@ -104,29 +105,29 @@ public class UserServiceImplTest {
         service.updateUser(id, request(UserRole.ADMIN, false), id, false);
 
         User user = savedUser();
-        assertEquals(UserRole.READER, user.getRole());
-        assertTrue(user.isActive());
+        assertThat(user.getRole()).isEqualTo(UserRole.READER);
+        assertThat(user.isActive()).isTrue();
     }
 
     @Test
     void userRequest_toString_hidesPassword() {
-        assertFalse(request(UserRole.READER, true).toString().contains("09254a@!_m~~"));
+        assertThat(request(UserRole.READER, true).toString().contains("09254a@!_m~~")).isFalse();
     }
 
     @Test
-    void updatingNonExistentUserThrows() {
+    void updateUser_unknownUser_throwsNotFound() {
         UUID id = UUID.randomUUID();
         when(userRepository.findById(id)).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class,
-                () -> service.updateUser(id, request(UserRole.READER, true), UUID.randomUUID(), true));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> service.updateUser(id, request(UserRole.READER, true), UUID.randomUUID(), true));
     }
 
     @Test
-    void deletingNonExistentThrows() {
+    void deleteUser_unknownUser_throwsNotFound() {
         final var uuid = UUID.randomUUID();
         when(userRepository.existsById(uuid)).thenReturn(false);
 
-        assertThrows(DataNotFoundException.class, () -> service.deleteUser(uuid));
+        assertThatExceptionOfType(DataNotFoundException.class).isThrownBy(() -> service.deleteUser(uuid));
     }
 }

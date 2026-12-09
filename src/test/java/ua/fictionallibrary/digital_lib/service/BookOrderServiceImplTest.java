@@ -34,7 +34,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -64,7 +65,7 @@ class BookOrderServiceImplTest {
     }
 
     @Test
-    void successfullyCreateOrder() {
+    void addBookOrder_withLibraryCard_savesOrder() {
         UUID bookId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         BookOrderRequest request = new BookOrderRequest("123@gmail.com", bookId, true);
@@ -75,63 +76,65 @@ class BookOrderServiceImplTest {
         when(repository.save(any(BookOrder.class))).thenAnswer(i -> i.getArgument(0));
 
         BookOrderResponse response = service.addBookOrder(request, userId);
-        assertNotNull(response);
+        assertThat(response).isNotNull();
         ArgumentCaptor<BookOrder> orderCaptor = ArgumentCaptor.forClass(BookOrder.class);
         verify(repository).save(orderCaptor.capture());
         BookOrder saved = orderCaptor.getValue();
-        assertEquals(bookId, saved.getBookId());
-        assertSame(user, saved.getUser());
-        assertEquals("123@gmail.com", saved.getEmailForDeliver());
-        assertTrue(saved.isOpen());
-        assertEquals("Book", saved.getBookName());
-        assertEquals("John", saved.getBookAuthors());
-        assertEquals("John Doe", response.creatorName());
+        assertThat(saved.getBookId()).isEqualTo(bookId);
+        assertThat(saved.getUser()).isSameAs(user);
+        assertThat(saved.getEmailForDeliver()).isEqualTo("123@gmail.com");
+        assertThat(saved.isOpen()).isTrue();
+        assertThat(saved.getBookName()).isEqualTo("Book");
+        assertThat(saved.getBookAuthors()).isEqualTo("John");
+        assertThat(response.creatorName()).isEqualTo("John Doe");
 
         ArgumentCaptor<BookOrderCreatedEvent> eventCaptor = ArgumentCaptor.forClass(BookOrderCreatedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
     }
 
     @Test
-    void tryToOrderAlreadyOrderedBook() {
+    void addBookOrder_alreadyOrdered_throwsDuplicate() {
         UUID bookId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         BookOrderRequest request = new BookOrderRequest("123@gmail.com", bookId, true);
         when(libraryCardService.exists(userId)).thenReturn(true);
         when(repository.existsByUserIdAndBookIdAndIsOpenTrue(userId, bookId)).thenReturn(true);
 
-        assertThrows(DuplicateException.class, () -> service.addBookOrder(request, userId));
+        assertThatExceptionOfType(DuplicateException.class).isThrownBy(() -> service.addBookOrder(request, userId));
         verify(repository, never()).save(any(BookOrder.class));
     }
 
     @Test
-    void tryToOrderWithoutLibraryCard() {
+    void addBookOrder_withoutLibraryCard_throws() {
         UUID userId = UUID.randomUUID();
         BookOrderRequest request = new BookOrderRequest("123@gmail.com", UUID.randomUUID(), true);
         when(libraryCardService.exists(userId)).thenReturn(false);
 
-        assertThrows(LibraryCardNotFoundException.class, () -> service.addBookOrder(request, userId));
+        assertThatExceptionOfType(LibraryCardNotFoundException.class)
+                .isThrownBy(() -> service.addBookOrder(request, userId));
     }
 
     @Test
-    void successfullyCloseOrder() {
+    void updateStatus_openOrder_closesIt() {
         UUID orderId = UUID.randomUUID();
         when(repository.findById(orderId)).thenReturn(Optional.of(
                 new BookOrder(user, "123@gmail.com", UUID.randomUUID(), true)));
         when(repository.save(any(BookOrder.class))).thenAnswer(i -> i.getArgument(0));
 
         BookOrderResponse response = service.updateStatus(orderId, new UpdateStatusCommand(false));
-        assertNotNull(response);
-        assertFalse(response.isOpen());
+        assertThat(response).isNotNull();
+        assertThat(response.isOpen()).isFalse();
     }
 
     @Test
-    void tryToOpenClosedOrder() {
+    void updateStatus_reopenClosedOrder_throws() {
         UUID orderId = UUID.randomUUID();
         when(repository.findById(orderId)).thenReturn(Optional.of(
                 new BookOrder(user, "123@gmail.com", UUID.randomUUID(), false)));
 
         UpdateStatusCommand reopen = new UpdateStatusCommand(true);
-        assertThrows(InvalidOrderUpdateException.class, () -> service.updateStatus(orderId, reopen));
+        assertThatExceptionOfType(InvalidOrderUpdateException.class)
+                .isThrownBy(() -> service.updateStatus(orderId, reopen));
     }
 
     private UUID givenOrderOf(User owner) {
@@ -147,7 +150,7 @@ class BookOrderServiceImplTest {
         UUID orderId = givenOrderOf(user);
 
         BookOrderResponse response = service.getBookOrder(orderId, new Viewer(user.getId(), Set.of(UserRole.READER)));
-        assertEquals(user.getId(), response.creatorId());
+        assertThat(response.creatorId()).isEqualTo(user.getId());
     }
 
     @Test
@@ -155,7 +158,7 @@ class BookOrderServiceImplTest {
         UUID orderId = givenOrderOf(user);
 
         Viewer other = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
-        assertThrows(AccessDeniedException.class, () -> service.getBookOrder(orderId, other));
+        assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.getBookOrder(orderId, other));
     }
 
     @Test
@@ -163,7 +166,7 @@ class BookOrderServiceImplTest {
         UUID orderId = givenOrderOf(user);
 
         Viewer delivery = new Viewer(UUID.randomUUID(), Set.of(UserRole.BOOK_DELIVERY_DEPARTMENT));
-        assertNotNull(service.getBookOrder(orderId, delivery));
+        assertThat(service.getBookOrder(orderId, delivery)).isNotNull();
     }
 
     @Test
@@ -171,8 +174,8 @@ class BookOrderServiceImplTest {
         UUID orderId = givenOrderOf(user);
 
         Viewer other = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
-        assertThrows(AccessDeniedException.class,
-                () -> service.updateStatus(orderId, new UpdateStatusCommand(false), other));
+        assertThatExceptionOfType(AccessDeniedException.class)
+                .isThrownBy(() -> service.updateStatus(orderId, new UpdateStatusCommand(false), other));
         verify(repository, never()).save(any(BookOrder.class));
     }
 
@@ -183,6 +186,6 @@ class BookOrderServiceImplTest {
 
         BookOrderResponse response = service.updateStatus(orderId, new UpdateStatusCommand(false),
                 new Viewer(user.getId(), Set.of(UserRole.READER)));
-        assertFalse(response.isOpen());
+        assertThat(response.isOpen()).isFalse();
     }
 }

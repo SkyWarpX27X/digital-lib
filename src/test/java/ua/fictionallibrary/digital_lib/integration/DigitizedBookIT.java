@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.springframework.http.MediaType;
 
-public class DigitizedBookIT extends AbstractIT {
+class DigitizedBookIT extends AbstractIT {
 
     private static final String URL = "/api/v1/digitized-books";
 

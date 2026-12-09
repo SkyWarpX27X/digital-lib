@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-public class BookDigitizationFlowIT extends AbstractFlowIT {
+class BookDigitizationFlowIT extends AbstractFlowIT {
 
     private static final String USERS = "users";
     private static final String LIBRARY_CARDS = "library_cards";

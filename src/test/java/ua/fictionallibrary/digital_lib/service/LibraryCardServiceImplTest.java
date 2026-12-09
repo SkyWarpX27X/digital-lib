@@ -18,11 +18,12 @@ import java.time.Year;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class LibraryCardServiceImplTest {
+class LibraryCardServiceImplTest {
 
     @Mock
     private LibraryCardRepository libraryCardRepository;
@@ -56,7 +57,7 @@ public class LibraryCardServiceImplTest {
     }
 
     @Test
-    void successfullyAddedLibraryCardForExistentUser() {
+    void addLibraryCard_existingUser_savesCard() {
         final var userId = UUID.randomUUID();
         final var user = mock(User.class);
         final var libraryCard = new LibraryCard(user, "wwww@wwww.com", "04210", Year.of(2006), "Hahahahahaha");
@@ -67,53 +68,57 @@ public class LibraryCardServiceImplTest {
 
 
         final var response = libraryCardService.addLibraryCard(userId, request());
-        assertNotNull(response);
-        assertEquals(userId, response.ownerId());
-        assertEquals("wwww@wwww.com", response.email());
+        assertThat(response).isNotNull();
+        assertThat(response.ownerId()).isEqualTo(userId);
+        assertThat(response.email()).isEqualTo("wwww@wwww.com");
 
         verify(libraryCardRepository).save(any(LibraryCard.class));
         verify(eventPublisher).publishEvent(any(LibraryCardAddedEvent.class));
     }
 
     @Test
-    void throwsOnAddedLibraryCardForNonExistentUser() {
+    void addLibraryCard_unknownUser_throwsNotFound() {
         final var userId = UUID.randomUUID();
         when(userRepository.findById(userId)).thenReturn(Optional.empty());
-        assertThrows(DataNotFoundException.class, () -> libraryCardService.addLibraryCard(userId, request()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> libraryCardService.addLibraryCard(userId, request()));
 
         verify(libraryCardRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any(LibraryCardAddedEvent.class));
     }
 
     @Test
-    void throwsOnAddedDuplicateLibraryCard() {
+    void addLibraryCard_duplicate_throwsDuplicate() {
         final var userId = UUID.randomUUID();
         final var user = mock(User.class);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(libraryCardRepository.existsByOwnerId(userId)).thenReturn(true);
-        assertThrows(DuplicateException.class, () -> libraryCardService.addLibraryCard(userId, request()));
+        assertThatExceptionOfType(DuplicateException.class)
+                .isThrownBy(() -> libraryCardService.addLibraryCard(userId, request()));
         verify(libraryCardRepository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any(LibraryCardAddedEvent.class));
     }
 
     @Test
-    void updatingNonExistentLibraryCardThrows() {
+    void updateLibraryCard_unknownCard_throwsNotFound() {
         final var userId = UUID.randomUUID();
         when(libraryCardRepository.findByOwnerId(userId)).thenReturn(Optional.empty());
-        assertThrows(DataNotFoundException.class, () -> libraryCardService.updateLibraryCard(userId, request()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> libraryCardService.updateLibraryCard(userId, request()));
         verify(libraryCardRepository, never()).save(any());
     }
 
     @Test
-    void deletingNonExistentThrows() {
+    void deleteLibraryCard_unknownCard_throwsNotFound() {
         final var userId = UUID.randomUUID();
         when(libraryCardRepository.existsByOwnerId(userId)).thenReturn(false);
-        assertThrows(DataNotFoundException.class, () -> libraryCardService.deleteLibraryCard(userId));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> libraryCardService.deleteLibraryCard(userId));
         verify(libraryCardRepository, never()).deleteById(any());
     }
 
     @Test
-    void deletingExistingCard_deletesIt() {
+    void deleteLibraryCard_existingCard_deletesIt() {
         final var userId = UUID.randomUUID();
         when(libraryCardRepository.existsByOwnerId(userId)).thenReturn(true);
         libraryCardService.deleteLibraryCard(userId);
@@ -121,10 +126,11 @@ public class LibraryCardServiceImplTest {
     }
 
     @Test
-    void gettingNonExistentCardThrows() {
+    void getLibraryCard_unknownCard_throwsNotFound() {
         final var userId = UUID.randomUUID();
         when(libraryCardRepository.findByOwnerId(userId)).thenReturn(Optional.empty());
-        assertThrows(DataNotFoundException.class, () -> libraryCardService.getLibraryCard(userId));
-        assertThrows(DataNotFoundException.class, () -> libraryCardService.getEmail(userId));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> libraryCardService.getLibraryCard(userId));
+        assertThatExceptionOfType(DataNotFoundException.class).isThrownBy(() -> libraryCardService.getEmail(userId));
     }
 }

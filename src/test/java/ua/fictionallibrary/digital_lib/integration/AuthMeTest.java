@@ -6,7 +6,7 @@ import ua.fictionallibrary.digital_lib.user.UserRole;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-public class AuthMeTest extends AbstractIT {
+class AuthMeTest extends AbstractIT {
 
     private static final String URL = "/api/v1/auth/me";
 

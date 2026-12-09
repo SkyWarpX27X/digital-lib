@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
-public class RequestIdFilterIT extends AbstractIT {
+class RequestIdFilterIT extends AbstractIT {
     private static final String HEADER = "X-Request-Id";
     private static final String URL = "/api/v1/digitized-books";
 

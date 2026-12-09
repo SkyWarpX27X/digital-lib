@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-public class LibraryCardListIT extends AbstractIT {
+class LibraryCardListIT extends AbstractIT {
 
     private static final String URL = "/api/v1/library-cards";
 

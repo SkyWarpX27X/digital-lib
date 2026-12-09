@@ -17,7 +17,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FileValidatorTest {
 
@@ -39,13 +41,12 @@ class FileValidatorTest {
     }
 
     private static void assertRejected(String message, Runnable call) {
-        var ex = assertThrows(InvalidUploadException.class, call::run);
-        assertEquals(message, ex.getMessage());
+        assertThatThrownBy(call::run).isInstanceOf(InvalidUploadException.class).hasMessage(message);
     }
 
     @Test
     void validPdfPasses() {
-        assertDoesNotThrow(() -> validator.validatePdf(file(TestFiles.samplePdf())));
+        assertThatCode(() -> validator.validatePdf(file(TestFiles.samplePdf()))).doesNotThrowAnyException();
     }
 
     @Test
@@ -84,17 +85,17 @@ class FileValidatorTest {
 
     @Test
     void pngCoverReturnsPngType() throws IOException {
-        assertEquals("image/png", validator.validateCoverImage(file(image(200, 300, "png"))));
+        assertThat(validator.validateCoverImage(file(image(200, 300, "png")))).isEqualTo("image/png");
     }
 
     @Test
     void jpegCoverReturnsJpegType() throws IOException {
-        assertEquals("image/jpeg", validator.validateCoverImage(file(image(400, 600, "jpg"))));
+        assertThat(validator.validateCoverImage(file(image(400, 600, "jpg")))).isEqualTo("image/jpeg");
     }
 
     @Test
     void exactRatioCoverAccepted() throws IOException {
-        assertEquals("image/png", validator.validateCoverImage(file(image(200, 300, "png"))));
+        assertThat(validator.validateCoverImage(file(image(200, 300, "png")))).isEqualTo("image/png");
     }
 
     @ParameterizedTest
@@ -109,7 +110,7 @@ class FileValidatorTest {
         int height = 300;
         double idealWidth = height * 2.0 / 3.0;
         int width = (int) Math.floor(idealWidth * (1 + FileValidator.TOLERANCE));
-        assertEquals("image/png", validator.validateCoverImage(file(image(width, height, "png"))));
+        assertThat(validator.validateCoverImage(file(image(width, height, "png")))).isEqualTo("image/png");
     }
 
     @Test

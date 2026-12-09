@@ -14,7 +14,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,57 +50,61 @@ class PhysicalBookImportProcessorTest {
     void trimsFieldsAndSplitsAuthors() {
         ImportItem item = processor.process(row(2, "  Назва ", " А | Б |", " Опис ", " Тема ", " 2001 ", " Українська ", " Книга "));
 
-        assertNotNull(item);
-        assertEquals("Назва", item.book().getName());
-        assertEquals("Опис", item.book().getDescription());
-        assertEquals(Year.of(2001), item.book().getPublishingYear());
-        assertEquals("Книга", item.book().getResourceType());
-        assertEquals(List.of("А", "Б"), item.authorNames());
+        assertThat(item).isNotNull();
+        assertThat(item.book().getName()).isEqualTo("Назва");
+        assertThat(item.book().getDescription()).isEqualTo("Опис");
+        assertThat(item.book().getPublishingYear()).isEqualTo(Year.of(2001));
+        assertThat(item.book().getResourceType()).isEqualTo("Книга");
+        assertThat(item.authorNames()).isEqualTo(List.of("А", "Б"));
     }
 
     @Test
     void rejectsEmptyAndTooLongFields() {
-        assertThrows(InvalidCsvRowException.class, () -> processor.process(valid(" ", "А")));
-        assertThrows(InvalidCsvRowException.class, () -> processor.process(valid("x".repeat(101), "А")));
-        assertThrows(InvalidCsvRowException.class, () -> processor.process(valid("Назва", " | ")));
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "x".repeat(251), "Тема", "2001", "Українська", "Книга")));
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "x".repeat(101), "2001", "Українська", "Книга")));
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "x".repeat(31), "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class).isThrownBy(() -> processor.process(valid(" ", "А")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(valid("x".repeat(101), "А")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(valid("Назва", " | ")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "x".repeat(251), "Тема", "2001", "Українська", "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "x".repeat(101), "2001", "Українська", "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "x".repeat(31), "Книга")));
     }
 
     @Test
     void rejectsBadAndFutureYear() {
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "рік", "Українська", "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "рік", "Українська", "Книга")));
         String nextYear = Year.now(ZoneOffset.UTC).plusYears(1).toString();
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", nextYear, "Українська", "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", nextYear, "Українська", "Книга")));
     }
 
     @Test
     void rejectsUnknownResourceTypeAndStrategyViolations() {
-        InvalidCsvRowException unknown = assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "Українська", "Журнал")));
-        assertTrue(unknown.getMessage().contains("Журнал"));
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "1700", "Латина", "Книга")));
-        assertThrows(InvalidCsvRowException.class,
-                () -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "Латина", "Стародрук")));
+        assertThatThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "Українська", "Журнал")))
+                .isInstanceOf(InvalidCsvRowException.class)
+                .hasMessageContaining("Журнал");
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "1700", "Латина", "Книга")));
+        assertThatExceptionOfType(InvalidCsvRowException.class)
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "Тема", "2001", "Латина", "Стародрук")));
     }
 
     @Test
     void filtersDuplicateOfCatalogueIgnoringCase() {
-        assertNull(processor.process(row(2, "кобзар", "ТАРАС ШЕВЧЕНКО", "Опис", "Тема", "1840", "Українська", "Книга")));
-        assertNotNull(processor.process(row(3, "Без авторів", "А", "Опис", "Тема", "1900", "Українська", "Книга")));
+        assertThat(processor.process(row(2, "кобзар", "ТАРАС ШЕВЧЕНКО", "Опис", "Тема", "1840", "Українська", "Книга")))
+                .isNull();
+        assertThat(processor.process(row(3, "Без авторів", "А", "Опис", "Тема", "1900", "Українська", "Книга")))
+                .isNotNull();
     }
 
     @Test
     void filtersDuplicateWithinFileRegardlessOfAuthorOrder() {
-        assertNotNull(processor.process(valid("Назва", "А|Б")));
-        assertNull(processor.process(valid("НАЗВА", "б|а")));
-        assertNotNull(processor.process(valid("Назва", "А")));
+        assertThat(processor.process(valid("Назва", "А|Б"))).isNotNull();
+        assertThat(processor.process(valid("НАЗВА", "б|а"))).isNull();
+        assertThat(processor.process(valid("Назва", "А"))).isNotNull();
     }
 }

@@ -7,7 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class JwtTest {
 
@@ -25,41 +26,41 @@ class JwtTest {
     void tokenRoundTrip() {
         String token = service.generateToken(user("reader"));
 
-        assertEquals("reader", validator.extractUsername(token));
-        assertTrue(validator.isTokenValid(token, user("reader")));
+        assertThat(validator.extractUsername(token)).isEqualTo("reader");
+        assertThat(validator.isTokenValid(token, user("reader"))).isTrue();
     }
 
     @Test
     void tokenCarriesRoleClaim() {
         String token = service.generateToken(user("reader"));
 
-        assertTrue(validator.extractAllClaims(token).get("role").toString().contains("ROLE_READER"));
+        assertThat(validator.extractAllClaims(token).get("role").toString().contains("ROLE_READER")).isTrue();
     }
 
     @Test
     void expirationMatchesConfig() {
-        assertEquals(900, service.getExpirationInSeconds());
+        assertThat(service.getExpirationInSeconds()).isEqualTo(900);
     }
 
     @Test
     void tokenForAnotherUserInvalid() {
         String token = service.generateToken(user("reader"));
 
-        assertFalse(validator.isTokenValid(token, user("someone-else")));
+        assertThat(validator.isTokenValid(token, user("someone-else"))).isFalse();
     }
 
     @Test
     void expiredTokenRejected() {
         String token = new JwtService(SECRET, -1).generateToken(user("reader"));
 
-        assertThrows(ExpiredJwtException.class, () -> validator.extractUsername(token));
+        assertThatExceptionOfType(ExpiredJwtException.class).isThrownBy(() -> validator.extractUsername(token));
     }
 
     @Test
     void tokenSignedWithOtherKeyRejected() {
         String token = new JwtService(OTHER_SECRET, 15).generateToken(user("reader"));
 
-        assertThrows(SignatureException.class, () -> validator.extractUsername(token));
+        assertThatExceptionOfType(SignatureException.class).isThrownBy(() -> validator.extractUsername(token));
     }
 
     @Test
@@ -69,16 +70,17 @@ class JwtTest {
                 .encodeToString("{\"sub\":\"admin\"}".getBytes());
         String forged = parts[0] + "." + forgedPayload + "." + parts[2];
 
-        assertThrows(SignatureException.class, () -> validator.extractUsername(forged));
+        assertThatExceptionOfType(SignatureException.class).isThrownBy(() -> validator.extractUsername(forged));
     }
 
     @Test
     void garbageTokenRejected() {
-        assertThrows(MalformedJwtException.class, () -> validator.extractUsername("not.a.jwt"));
+        assertThatExceptionOfType(MalformedJwtException.class).isThrownBy(() -> validator.extractUsername("not.a.jwt"));
     }
 
     @Test
     void shortSecretRefusedAtStartup() {
-        assertThrows(io.jsonwebtoken.security.WeakKeyException.class, () -> new JwtValidator("too-short"));
+        assertThatExceptionOfType(io.jsonwebtoken.security.WeakKeyException.class)
+                .isThrownBy(() -> new JwtValidator("too-short"));
     }
 }

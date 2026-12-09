@@ -39,11 +39,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doThrow;
 
-public class AuditLogIT extends AbstractFlowIT {
+class AuditLogIT extends AbstractFlowIT {
 
     @Autowired
     PhysicalBookService physicalBookService;
@@ -115,7 +115,8 @@ public class AuditLogIT extends AbstractFlowIT {
         String username = loginAs(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
         UUID physicalBookId = UUID.randomUUID();
         doThrow(new RuntimeException("s3 down")).when(fileStorageService).store(anyString(), any(), anyLong(), anyString());
-        assertThrows(RuntimeException.class, () -> digitizedBookService.addDigitizedBook(digitizedBookRequest("It's so over",
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> digitizedBookService.addDigitizedBook(digitizedBookRequest("It's so over",
                         physicalBookId), physicalBookId, TestFiles.sampleMultipartPdf(), null));
 
         assertThat(jdbc.sql("SELECT count(*) FROM digitized_books").query(Long.class).single()).isZero();
@@ -127,7 +128,8 @@ public class AuditLogIT extends AbstractFlowIT {
     @Test
     void updateDigitizedBook_notFound_auditsFailure() {
         String username = loginAs(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
-        assertThrows(DataNotFoundException.class, () -> digitizedBookService.updateDigitizedBook(UUID.randomUUID(),
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> digitizedBookService.updateDigitizedBook(UUID.randomUUID(),
                 digitizedBookRequest("U can't see me", UUID.randomUUID())));
         assertFailure(oneRow(), username, "DigitizedBookServiceImpl.updateDigitizedBook(..)",
                 DataNotFoundException.class);
@@ -136,7 +138,8 @@ public class AuditLogIT extends AbstractFlowIT {
     @Test
     void deleteDigitizedBook_notFound_auditsFailure() {
         String username = loginAs(UserRole.DIGITAL_ARCHIVE_DEPARTMENT);
-        assertThrows(DataNotFoundException.class, () -> digitizedBookService.deleteDigitizedBook(UUID.randomUUID()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> digitizedBookService.deleteDigitizedBook(UUID.randomUUID()));
         assertFailure(oneRow(), username, "DigitizedBookServiceImpl.deleteDigitizedBook(..)", DataNotFoundException.class);
     }
 
@@ -177,7 +180,8 @@ public class AuditLogIT extends AbstractFlowIT {
     @Test
     void updatePhysicalBook_notFound_auditsFailure() {
         String username = loginAs(UserRole.BOOK_DELIVERY_DEPARTMENT);
-        assertThrows(DataNotFoundException.class, () -> physicalBookService.updatePhysicalBook(UUID.randomUUID(),
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> physicalBookService.updatePhysicalBook(UUID.randomUUID(),
                 physicalBookRequest("\"It's not like I like you or anything... baka...\" The Novel")));
         assertFailure(oneRow(), username, "PhysicalBookServiceImpl.updatePhysicalBook(..)", DataNotFoundException.class);
     }
@@ -185,7 +189,8 @@ public class AuditLogIT extends AbstractFlowIT {
     @Test
     void deletePhysicalBook_notFound_auditsFailure() {
         String username = loginAs(UserRole.BOOK_DELIVERY_DEPARTMENT);
-        assertThrows(DataNotFoundException.class, () -> physicalBookService.deletePhysicalBook(UUID.randomUUID()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> physicalBookService.deletePhysicalBook(UUID.randomUUID()));
         assertFailure(oneRow(), username, "PhysicalBookServiceImpl.deletePhysicalBook(..)", DataNotFoundException.class);
     }
 
@@ -223,7 +228,8 @@ public class AuditLogIT extends AbstractFlowIT {
         String username = loginAs(UserRole.READER);
         UUID userId = idOf(username);
         PhysicalBookResponse book = savePhysicalBook("We still reading books?");
-        assertThrows(LibraryCardNotFoundException.class, () -> bookOrderService.addBookOrder(new BookOrderRequest(
+        assertThatExceptionOfType(LibraryCardNotFoundException.class)
+                .isThrownBy(() -> bookOrderService.addBookOrder(new BookOrderRequest(
                 "bababooey@example.com", book.id(), true), userId));
         assertFailure(oneRow(), username, "BookOrderServiceImpl.addBookOrder(..)", LibraryCardNotFoundException.class);
     }
@@ -237,7 +243,8 @@ public class AuditLogIT extends AbstractFlowIT {
         BookOrderResponse order = saveOpenOrder(userId, book.id());
         bookOrderService.updateStatus(order.id(), new UpdateStatusCommand(false));
         resetAudit();
-        assertThrows(InvalidOrderUpdateException.class, () -> bookOrderService.updateStatus(order.id(),
+        assertThatExceptionOfType(InvalidOrderUpdateException.class)
+                .isThrownBy(() -> bookOrderService.updateStatus(order.id(),
                 new UpdateStatusCommand(true)));
         assertFailure(oneRow(), username, "BookOrderServiceImpl.updateStatus(..)", InvalidOrderUpdateException.class);
     }
@@ -306,7 +313,8 @@ public class AuditLogIT extends AbstractFlowIT {
     void addUser_duplicateUsername_auditsFailure() {
         String admin = loginAs(UserRole.ADMIN);
         String existing = createUser(UserRole.READER);
-        assertThrows(DuplicateException.class, () -> userService.addUser(newUser(existing, "S3cretPwd!",
+        assertThatExceptionOfType(DuplicateException.class)
+                .isThrownBy(() -> userService.addUser(newUser(existing, "S3cretPwd!",
                 UserRole.READER), true));
         assertFailure(oneRow(), admin, "UserServiceImpl.addUser(..)", DuplicateException.class);
     }
@@ -315,7 +323,8 @@ public class AuditLogIT extends AbstractFlowIT {
     void updateUser_notFound_auditsFailure() {
         String admin = loginAs(UserRole.ADMIN);
         UUID adminId = idOf(admin);
-        assertThrows(DataNotFoundException.class, () -> userService.updateUser(UUID.randomUUID(),
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> userService.updateUser(UUID.randomUUID(),
                 newUser("some_rando", "pwd", UserRole.READER), adminId, true));
         assertFailure(oneRow(), admin, "UserServiceImpl.updateUser(..)", DataNotFoundException.class);
     }
@@ -324,7 +333,8 @@ public class AuditLogIT extends AbstractFlowIT {
     void updateRoleAndStatus_selfDeactivation_auditsFailure() {
         String admin = loginAs(UserRole.ADMIN);
         UUID adminId = idOf(admin);
-        assertThrows(SelfDeactivationException.class, () -> userService.updateRoleAndStatus(adminId, null,
+        assertThatExceptionOfType(SelfDeactivationException.class)
+                .isThrownBy(() -> userService.updateRoleAndStatus(adminId, null,
                 false, adminId));
         assertFailure(oneRow(), admin, "UserServiceImpl.updateRoleAndStatus(..)", SelfDeactivationException.class);
     }
@@ -333,7 +343,8 @@ public class AuditLogIT extends AbstractFlowIT {
     void deleteUser_notFound_auditsFailure() {
         String admin = loginAs(UserRole.ADMIN);
 
-        assertThrows(DataNotFoundException.class, () -> userService.deleteUser(UUID.randomUUID()));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> userService.deleteUser(UUID.randomUUID()));
 
         assertFailure(oneRow(), admin, "UserServiceImpl.deleteUser(..)", DataNotFoundException.class);
     }

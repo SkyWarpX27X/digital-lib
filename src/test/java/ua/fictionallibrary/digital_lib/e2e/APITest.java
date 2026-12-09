@@ -18,7 +18,7 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 @E2ETest
 @AutoConfigureRestTestClient
-public class APITest {
+class APITest {
     @Autowired
     private RestTestClient client;
 

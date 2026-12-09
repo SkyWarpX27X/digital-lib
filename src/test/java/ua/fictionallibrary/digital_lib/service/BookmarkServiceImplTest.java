@@ -21,12 +21,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class BookmarkServiceImplTest {
+class BookmarkServiceImplTest {
     @Mock
     BookmarkRepository repository;
     @Mock
@@ -53,7 +54,7 @@ public class BookmarkServiceImplTest {
 
         List<BookmarkResponse> result = service.getUserBookmarks(userId);
 
-        assertEquals(List.of(new BookmarkResponse(userId, kept.getBookId(), 5, "Кобзар")), result);
+        assertThat(result).isEqualTo(List.of(new BookmarkResponse(userId, kept.getBookId(), 5, "Кобзар")));
     }
 
     private Bookmark entity() {
@@ -76,18 +77,18 @@ public class BookmarkServiceImplTest {
 
         BookmarkResponse response = service.addBookmark(bookmark.getUserId(), request(bookmark));
 
-        assertNotNull(response);
-        assertEquals(bookmark.getUserId(), response.userId());
-        assertEquals(bookmark.getBookId(), response.bookId());
-        assertEquals(bookmark.getPageNumber(), response.pageNumber());
+        assertThat(response).isNotNull();
+        assertThat(response.userId()).isEqualTo(bookmark.getUserId());
+        assertThat(response.bookId()).isEqualTo(bookmark.getBookId());
+        assertThat(response.pageNumber()).isEqualTo(bookmark.getPageNumber());
 
         verify(repository).save(any(Bookmark.class));
 
         ArgumentCaptor<BookmarkAddedEvent> eventCaptor = ArgumentCaptor.forClass(BookmarkAddedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertEquals(bookmark.getUserId(), eventCaptor.getValue().userId());
-        assertEquals(bookmark.getBookId(), eventCaptor.getValue().bookId());
-        assertEquals(bookmark.getPageNumber(), eventCaptor.getValue().pageNumber());
+        assertThat(eventCaptor.getValue().userId()).isEqualTo(bookmark.getUserId());
+        assertThat(eventCaptor.getValue().bookId()).isEqualTo(bookmark.getBookId());
+        assertThat(eventCaptor.getValue().pageNumber()).isEqualTo(bookmark.getPageNumber());
     }
 
     @Test
@@ -95,7 +96,8 @@ public class BookmarkServiceImplTest {
         Bookmark bookmark = entity();
         when(repository.existsById(toId(bookmark.getUserId(), bookmark.getBookId()))).thenReturn(true);
 
-        assertThrows(DuplicateException.class, () -> service.addBookmark(bookmark.getUserId(), request(bookmark)));
+        assertThatExceptionOfType(DuplicateException.class)
+                .isThrownBy(() -> service.addBookmark(bookmark.getUserId(), request(bookmark)));
         verify(repository, never()).save(any());
         verify(eventPublisher, never()).publishEvent(any());
     }
@@ -107,10 +109,10 @@ public class BookmarkServiceImplTest {
 
         BookmarkResponse response = service.getBookmark(bookmark.getUserId(), bookmark.getBookId());
 
-        assertNotNull(response);
-        assertEquals(bookmark.getUserId(), response.userId());
-        assertEquals(bookmark.getBookId(), response.bookId());
-        assertEquals(bookmark.getPageNumber(), response.pageNumber());
+        assertThat(response).isNotNull();
+        assertThat(response.userId()).isEqualTo(bookmark.getUserId());
+        assertThat(response.bookId()).isEqualTo(bookmark.getBookId());
+        assertThat(response.pageNumber()).isEqualTo(bookmark.getPageNumber());
 
         verify(repository).findById(toId(bookmark.getUserId(), bookmark.getBookId()));
     }
@@ -121,7 +123,7 @@ public class BookmarkServiceImplTest {
         UUID bookId = UUID.randomUUID();
         when(repository.findById(toId(userId, bookId))).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.getBookmark(userId, bookId));
+        assertThatExceptionOfType(DataNotFoundException.class).isThrownBy(() -> service.getBookmark(userId, bookId));
 
         verify(repository).findById(toId(userId, bookId));
     }
@@ -144,7 +146,7 @@ public class BookmarkServiceImplTest {
         UUID bookId = UUID.randomUUID();
         when(repository.existsById(toId(userId, bookId))).thenReturn(false);
 
-        assertThrows(DataNotFoundException.class, () -> service.deleteBookmark(userId, bookId));
+        assertThatExceptionOfType(DataNotFoundException.class).isThrownBy(() -> service.deleteBookmark(userId, bookId));
 
         verify(repository, never()).deleteById(any());
     }
@@ -156,7 +158,8 @@ public class BookmarkServiceImplTest {
         UpdatePageNumberCommand command = new UpdatePageNumberCommand(120);
         when(repository.findById(toId(userId, bookId))).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.updatePageNumber(userId, bookId, command));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> service.updatePageNumber(userId, bookId, command));
 
         verify(repository, never()).save(any());
     }

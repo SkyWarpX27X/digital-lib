@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-public class ActuatorSecurityIT extends AbstractIT {
+class ActuatorSecurityIT extends AbstractIT {
 
     @MockitoBean
     private S3Template s3Template;
@@ -57,8 +57,6 @@ public class ActuatorSecurityIT extends AbstractIT {
                 .andExpect(jsonPath("$.components.s3.status").value("UP"))
                 .andExpect(jsonPath("$.components.s3.details.bucket").exists());
     }
-
-    // --- S3 health indicator ---
 
     @Test
     void health_s3Unreachable_shouldBeDownForAdminWithDetails() throws Exception {

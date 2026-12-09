@@ -48,17 +48,16 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
-public class DigitizedBookServiceImplTest {
+class DigitizedBookServiceImplTest {
     @Mock
     DigitizedBookRepository repository;
     @Mock
@@ -131,17 +130,17 @@ public class DigitizedBookServiceImplTest {
         when(repository.save(any(DigitizedBook.class))).thenAnswer(inv -> inv.getArgument(0));
 
         DigitizedBookResponse response = service.addDigitizedBook(request, request.physicalBookId(), pdf, cover);
-        assertNotNull(response);
-        assertEquals("King Arthur in Cornwall", response.name());
-        assertEquals(List.of("Dickinson W. Howship"), response.authors());
-        assertEquals("The book explores the existence and life of King Arthur", response.description());
-        assertEquals("Історична", response.topic());
-        assertEquals(Year.of(1850), response.publishingYear());
-        assertEquals("eng", response.language());
-        assertEquals("Стародрук", response.resourceType());
-        assertFalse(response.isCopyrighted());
-        assertEquals("/api/v1/digitized-books/" + response.id() + "/cover", response.coverUrl());
-        assertEquals("/api/v1/digitized-books/" + response.id() + "/pdf", response.pdfUrl());
+        assertThat(response).isNotNull();
+        assertThat(response.name()).isEqualTo("King Arthur in Cornwall");
+        assertThat(response.authors()).isEqualTo(List.of("Dickinson W. Howship"));
+        assertThat(response.description()).isEqualTo("The book explores the existence and life of King Arthur");
+        assertThat(response.topic()).isEqualTo("Історична");
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1850));
+        assertThat(response.language()).isEqualTo("eng");
+        assertThat(response.resourceType()).isEqualTo("Стародрук");
+        assertThat(response.isCopyrighted()).isFalse();
+        assertThat(response.coverUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/cover");
+        assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/pdf");
 
         verify(fileValidator).validatePdf(pdf);
         verify(fileValidator).validateCoverImage(cover);
@@ -149,26 +148,26 @@ public class DigitizedBookServiceImplTest {
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(fileStorageService).store(keyCaptor.capture(), any(), anyLong(), eq("application/pdf"));
         String pdfKey = keyCaptor.getValue();
-        assertTrue(pdfKey.startsWith("digitized-books/"));
-        assertTrue(pdfKey.endsWith("/book.pdf"));
+        assertThat(pdfKey.startsWith("digitized-books/")).isTrue();
+        assertThat(pdfKey.endsWith("/book.pdf")).isTrue();
 
         verify(fileStorageService).store(keyCaptor.capture(), any(), anyLong(), eq("image/png"));
         String coverKey = keyCaptor.getValue();
-        assertTrue(coverKey.endsWith("/cover.png"));
-        assertEquals(pdfKey.substring(0, pdfKey.lastIndexOf('/')),
-                coverKey.substring(0, coverKey.lastIndexOf('/')));
+        assertThat(coverKey.endsWith("/cover.png")).isTrue();
+        assertThat(coverKey.substring(0, coverKey.lastIndexOf('/')))
+                .isEqualTo(pdfKey.substring(0, pdfKey.lastIndexOf('/')));
 
         ArgumentCaptor<DigitizedBook> savedCaptor = ArgumentCaptor.forClass(DigitizedBook.class);
         verify(repository).save(savedCaptor.capture());
-        assertEquals(pdfKey, savedCaptor.getValue().getPdfKey());
-        assertEquals(coverKey, savedCaptor.getValue().getCoverKey());
-        assertEquals("image/png", savedCaptor.getValue().getCoverContentType());
+        assertThat(savedCaptor.getValue().getPdfKey()).isEqualTo(pdfKey);
+        assertThat(savedCaptor.getValue().getCoverKey()).isEqualTo(coverKey);
+        assertThat(savedCaptor.getValue().getCoverContentType()).isEqualTo("image/png");
 
         ArgumentCaptor<BookDigitizedEvent> eventCaptor = ArgumentCaptor.forClass(BookDigitizedEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
-        assertEquals(response.id(), eventCaptor.getValue().digitizedId());
-        assertEquals(request.physicalBookId(), eventCaptor.getValue().physicalId());
-        assertEquals(request.name(), eventCaptor.getValue().bookName());
+        assertThat(eventCaptor.getValue().digitizedId()).isEqualTo(response.id());
+        assertThat(eventCaptor.getValue().physicalId()).isEqualTo(request.physicalBookId());
+        assertThat(eventCaptor.getValue().bookName()).isEqualTo(request.name());
 
         fireSynchronizations(TransactionSynchronization.STATUS_COMMITTED);
         verify(fileStorageService, never()).delete(anyString());
@@ -181,16 +180,16 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), null);
 
-        assertNull(response.coverUrl());
-        assertEquals("/api/v1/digitized-books/" + response.id() + "/pdf", response.pdfUrl());
+        assertThat(response.coverUrl()).isNull();
+        assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/pdf");
         verify(fileValidator, never()).validateCoverImage(any());
         verify(fileStorageService, times(1)).store(anyString(), any(), anyLong(), eq("application/pdf"));
         verify(fileStorageService, times(1)).store(anyString(), any(), anyLong(), anyString());
 
         ArgumentCaptor<DigitizedBook> savedCaptor = ArgumentCaptor.forClass(DigitizedBook.class);
         verify(repository).save(savedCaptor.capture());
-        assertNull(savedCaptor.getValue().getCoverKey());
-        assertNull(savedCaptor.getValue().getCoverContentType());
+        assertThat(savedCaptor.getValue().getCoverKey()).isNull();
+        assertThat(savedCaptor.getValue().getCoverContentType()).isNull();
     }
 
     @Test
@@ -199,8 +198,8 @@ public class DigitizedBookServiceImplTest {
         MockMultipartFile pdf = pdfFile();
         doThrow(new InvalidUploadException("File is not a valid PDF")).when(fileValidator).validatePdf(pdf);
 
-        assertThrows(InvalidUploadException.class,
-                () -> service.addDigitizedBook(request, request.physicalBookId(), pdf, null));
+        assertThatExceptionOfType(InvalidUploadException.class)
+                .isThrownBy(() -> service.addDigitizedBook(request, request.physicalBookId(), pdf, null));
 
         verifyNoInteractions(fileStorageService, repository, eventPublisher);
     }
@@ -212,8 +211,8 @@ public class DigitizedBookServiceImplTest {
         when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
         when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
 
-        assertThrows(RuntimeException.class,
-                () -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
 
         ArgumentCaptor<String> uploadedKeys = ArgumentCaptor.forClass(String.class);
         verify(fileStorageService, times(2)).store(uploadedKeys.capture(), any(), anyLong(), anyString());
@@ -232,18 +231,18 @@ public class DigitizedBookServiceImplTest {
         when(repository.findById(book.getId())).thenReturn(Optional.of(book));
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
-        assertNotNull(response);
-        assertEquals(book.getId(), response.id());
-        assertEquals("King Arthur in Cornwall", response.name());
-        assertEquals(List.of("Dickinson W. Howship"), response.authors());
-        assertEquals("The book explores the existence and life of King Arthur", response.description());
-        assertEquals("Історична", response.topic());
-        assertEquals(Year.of(1850), response.publishingYear());
-        assertEquals("eng", response.language());
-        assertEquals("Стародрук", response.resourceType());
-        assertFalse(response.isCopyrighted());
-        assertNull(response.coverUrl());
-        assertEquals("/api/v1/digitized-books/" + book.getId() + "/pdf", response.pdfUrl());
+        assertThat(response).isNotNull();
+        assertThat(response.id()).isEqualTo(book.getId());
+        assertThat(response.name()).isEqualTo("King Arthur in Cornwall");
+        assertThat(response.authors()).isEqualTo(List.of("Dickinson W. Howship"));
+        assertThat(response.description()).isEqualTo("The book explores the existence and life of King Arthur");
+        assertThat(response.topic()).isEqualTo("Історична");
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1850));
+        assertThat(response.language()).isEqualTo("eng");
+        assertThat(response.resourceType()).isEqualTo("Стародрук");
+        assertThat(response.isCopyrighted()).isFalse();
+        assertThat(response.coverUrl()).isNull();
+        assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + book.getId() + "/pdf");
 
         verify(repository).findById(book.getId());
     }
@@ -256,7 +255,7 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
-        assertEquals("/api/v1/digitized-books/" + book.getId() + "/cover", response.coverUrl());
+        assertThat(response.coverUrl()).isEqualTo("/api/v1/digitized-books/" + book.getId() + "/cover");
     }
 
     @Test
@@ -267,9 +266,9 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
-        assertFalse(response.canRead());
-        assertNull(response.pdfUrl());
-        assertEquals(book.getName(), response.name());
+        assertThat(response.canRead()).isFalse();
+        assertThat(response.pdfUrl()).isNull();
+        assertThat(response.name()).isEqualTo(book.getName());
     }
 
     @Test
@@ -280,8 +279,8 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), STAFF);
 
-        assertTrue(response.canRead());
-        assertEquals("/api/v1/digitized-books/" + book.getId() + "/pdf", response.pdfUrl());
+        assertThat(response.canRead()).isTrue();
+        assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + book.getId() + "/pdf");
     }
 
     private DigitizedBook givenCopyrightedBook() {
@@ -299,8 +298,8 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), reader);
 
-        assertFalse(response.canRead());
-        assertNull(response.pdfUrl());
+        assertThat(response.canRead()).isFalse();
+        assertThat(response.pdfUrl()).isNull();
     }
 
     @Test
@@ -311,15 +310,15 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), reader);
 
-        assertTrue(response.canRead());
-        assertNotNull(response.pdfUrl());
+        assertThat(response.canRead()).isTrue();
+        assertThat(response.pdfUrl()).isNotNull();
     }
 
     @Test
     void getDigitizedBook_copyrighted_staffCanReadWithoutCard() {
         DigitizedBook book = givenCopyrightedBook();
 
-        assertTrue(service.getDigitizedBook(book.getId(), STAFF).canRead());
+        assertThat(service.getDigitizedBook(book.getId(), STAFF).canRead()).isTrue();
         verify(libraryCardService, never()).exists(any());
     }
 
@@ -329,8 +328,8 @@ public class DigitizedBookServiceImplTest {
         Viewer reader = new Viewer(UUID.randomUUID(), Set.of(UserRole.READER));
         when(libraryCardService.exists(reader.userId())).thenReturn(false);
 
-        assertThrows(AccessDeniedException.class, () -> service.getPdf(book.getId(), null));
-        assertThrows(AccessDeniedException.class, () -> service.getPdf(book.getId(), reader));
+        assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.getPdf(book.getId(), null));
+        assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> service.getPdf(book.getId(), reader));
         verify(fileStorageService, never()).load(any());
     }
 
@@ -339,7 +338,7 @@ public class DigitizedBookServiceImplTest {
         DigitizedBook book = givenCopyrightedBook();
         book.setPdfKey("digitized-books/abc/book.pdf");
 
-        assertEquals("application/pdf", service.getPdf(book.getId(), STAFF).contentType());
+        assertThat(service.getPdf(book.getId(), STAFF).contentType()).isEqualTo("application/pdf");
         verify(fileStorageService).load("digitized-books/abc/book.pdf");
     }
 
@@ -350,15 +349,16 @@ public class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
-        assertTrue(response.canRead());
-        assertNotNull(response.pdfUrl());
+        assertThat(response.canRead()).isTrue();
+        assertThat(response.pdfUrl()).isNotNull();
     }
 
     @Test
     void getDigitizedBook_throwsOnUnknownBook(){
         when(repository.findById(any())).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.getDigitizedBook(UUID.randomUUID(), null));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> service.getDigitizedBook(UUID.randomUUID(), null));
 
         verify(repository).findById(any());
     }
@@ -377,16 +377,16 @@ public class DigitizedBookServiceImplTest {
         Page<DigitizedBookResponse> page = service.getAllDigitizedBooks(BookFilter.NONE, PageRequest.of(0, 2), null);
         List<DigitizedBookResponse> responses = page.getContent();
 
-        assertEquals(2, responses.size());
-        assertEquals(5, page.getTotalElements());
-        assertEquals(book1.getId(), responses.get(0).id());
-        assertEquals(book2.getId(), responses.get(1).id());
-        assertEquals(book1.getName(), responses.get(0).name());
-        assertEquals(book2.getName(), responses.get(1).name());
+        assertThat(responses.size()).isEqualTo(2);
+        assertThat(page.getTotalElements()).isEqualTo(5);
+        assertThat(responses.get(0).id()).isEqualTo(book1.getId());
+        assertThat(responses.get(1).id()).isEqualTo(book2.getId());
+        assertThat(responses.get(0).name()).isEqualTo(book1.getName());
+        assertThat(responses.get(1).name()).isEqualTo(book2.getName());
 
         ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
         verify(repository).searchIds(eq(BookFilter.NONE), pageable.capture());
-        assertEquals(Sort.by("name").and(Sort.by("id")), pageable.getValue().getSort());
+        assertThat(pageable.getValue().getSort()).isEqualTo(Sort.by("name").and(Sort.by("id")));
     }
 
     @Test
@@ -395,7 +395,7 @@ public class DigitizedBookServiceImplTest {
 
         Page<DigitizedBookResponse> responses = service.getAllDigitizedBooks(BookFilter.NONE, PageRequest.of(0, 20), null);
 
-        assertTrue(responses.isEmpty());
+        assertThat(responses.isEmpty()).isTrue();
     }
 
     @Test
@@ -404,7 +404,8 @@ public class DigitizedBookServiceImplTest {
         DigitizedBookRequest request = request();
         when(repository.findById(book.getId())).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.updateDigitizedBook(book.getId(), request));
+        assertThatExceptionOfType(DataNotFoundException.class)
+                .isThrownBy(() -> service.updateDigitizedBook(book.getId(), request));
 
         verify(repository, never()).save(any());
     }
@@ -448,7 +449,7 @@ public class DigitizedBookServiceImplTest {
         when(repository.findById(id)).thenReturn(Optional.of(book));
         doThrow(new RuntimeException("db down")).when(repository).deleteById(id);
 
-        assertThrows(RuntimeException.class, () -> service.deleteDigitizedBook(id));
+        assertThatExceptionOfType(RuntimeException.class).isThrownBy(() -> service.deleteDigitizedBook(id));
         fireSynchronizations(TransactionSynchronization.STATUS_ROLLED_BACK);
 
         verifyNoInteractions(fileStorageService);
@@ -459,7 +460,7 @@ public class DigitizedBookServiceImplTest {
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.empty());
 
-        assertThrows(DataNotFoundException.class, () -> service.deleteDigitizedBook(id));
+        assertThatExceptionOfType(DataNotFoundException.class).isThrownBy(() -> service.deleteDigitizedBook(id));
 
         verify(repository, never()).delete(any(DigitizedBook.class));
         verify(repository, never()).deleteById(any());
@@ -471,7 +472,7 @@ public class DigitizedBookServiceImplTest {
         UUID id = UUID.randomUUID();
         when(repository.existsById(id)).thenReturn(true);
 
-        assertTrue(service.exists(id));
+        assertThat(service.exists(id)).isTrue();
         verify(repository).existsById(id);
     }
 
@@ -482,18 +483,20 @@ public class DigitizedBookServiceImplTest {
         MockMultipartFile cover = coverFile();
         when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
         when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
-        assertThrows(RuntimeException.class,
-                () -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
+        assertThatExceptionOfType(RuntimeException.class)
+                .isThrownBy(() -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
         ArgumentCaptor<String> uploadedKeys = ArgumentCaptor.forClass(String.class);
         verify(fileStorageService, times(2)).store(uploadedKeys.capture(), any(), anyLong(), anyString());
         String failingKey = uploadedKeys.getAllValues().getFirst();
         doThrow(new RuntimeException("s3 down")).when(fileStorageService).delete(failingKey);
 
         try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
-            assertDoesNotThrow(() -> fireSynchronizations(TransactionSynchronization.STATUS_ROLLED_BACK));
+            assertThatCode(() -> fireSynchronizations(TransactionSynchronization.STATUS_ROLLED_BACK))
+                    .doesNotThrowAnyException();
 
-            assertEquals(List.of("Could not clean up orphaned S3 object " + failingKey), logs.messages(Level.WARN));
-            assertEquals("s3 down", logs.events(Level.WARN).getFirst().getThrowableProxy().getMessage());
+            assertThat(logs.messages(Level.WARN))
+                    .isEqualTo(List.of("Could not clean up orphaned S3 object " + failingKey));
+            assertThat(logs.events(Level.WARN).getFirst().getThrowableProxy().getMessage()).isEqualTo("s3 down");
         }
         verify(fileStorageService).delete(uploadedKeys.getAllValues().get(1));
     }
@@ -509,10 +512,10 @@ public class DigitizedBookServiceImplTest {
 
         service.deleteDigitizedBook(id);
         try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
-            assertDoesNotThrow(this::fireCommit);
+            assertThatCode(this::fireCommit).doesNotThrowAnyException();
 
-            assertEquals(List.of("Could not clean up orphaned S3 object digitized-books/abc/book.pdf"),
-                    logs.messages(Level.WARN));
+            assertThat(logs.messages(Level.WARN))
+                    .isEqualTo(List.of("Could not clean up orphaned S3 object digitized-books/abc/book.pdf"));
         }
         verify(fileStorageService).delete("digitized-books/abc/cover.png");
     }
@@ -528,10 +531,11 @@ public class DigitizedBookServiceImplTest {
         try (LogCapture logs = LogCapture.of(DigitizedBookServiceImpl.class)) {
             service.cleanupOrphanedFiles(Duration.ofHours(1));
 
-            assertEquals(List.of("Could not delete orphaned S3 object digitized-books/a/book.pdf"),
-                    logs.messages(Level.WARN));
-            assertTrue(logs.messages(Level.INFO).contains(
-                    "Storage orphan cleanup finished: found 2, deleted 1, failed 1"));
+            assertThat(logs.messages(Level.WARN))
+                    .isEqualTo(List.of("Could not delete orphaned S3 object digitized-books/a/book.pdf"));
+            assertThat(logs.messages(Level.INFO).contains(
+                    "Storage orphan cleanup finished: found 2, deleted 1, failed 1"))
+                    .isTrue();
         }
         verify(fileStorageService).delete("digitized-books/b/book.pdf");
     }
