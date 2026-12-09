@@ -25,7 +25,7 @@ export default function Layout({ children, narrow = false }: { children: ReactNo
     // the router navigates in a transition; logging out in the same one commits both together, otherwise
     // RequireAuth re-renders the current page without a user and saves it as the next user's redirect
     startTransition(() => {
-      navigate('/login')
+      navigate('/digitized-books')
       logout()
     })
   }

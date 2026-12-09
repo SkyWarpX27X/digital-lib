@@ -28,7 +28,7 @@ public record UserRequest(
 ) {
     @Override
     public @NonNull String toString() {
-        return "UserRequest[username=" + username + ", password=***, name=" + name + ", surname=" + surname
-                + ", patronymic=" + patronymic + ", role=" + role + ", isActive=" + isActive + "]";
+        return "UserRequest[username=" + username + ", password=***, name=***, surname=***, patronymic=***, role="
+                + role + ", isActive=" + isActive + "]";
     }
 }

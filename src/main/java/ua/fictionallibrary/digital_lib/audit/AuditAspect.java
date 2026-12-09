@@ -68,6 +68,6 @@ public class AuditAspect {
     }
 
     private static String truncate(String s) {
-        return s != null && s.length() > 2000 ? s.substring(0, 2000) + "…" : s;
+        return s != null && s.length() > 2000 ? s.substring(0, 2000) + "..." : s;
     }
 }

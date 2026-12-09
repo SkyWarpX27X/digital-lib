@@ -134,10 +134,6 @@ public class CoverAnalysis {
         return status;
     }
 
-    public String getErrorMessage() {
-        return errorMessage;
-    }
-
     public Long getProcessingMs() {
         return processingMs;
     }
@@ -145,68 +141,7 @@ public class CoverAnalysis {
     public Instant getCreatedAt() {
         return createdAt;
     }
-
     public UUID getCreatedBy() {
         return createdBy;
-    }
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    public void setContentType(String contentType) {
-        this.contentType = contentType;
-    }
-
-    public void setSuggestedName(String suggestedName) {
-        this.suggestedName = suggestedName;
-    }
-
-    public void setSuggestedAuthors(List<String> suggestedAuthors) {
-        this.suggestedAuthors = suggestedAuthors;
-    }
-
-    public void setSuggestedTopic(String suggestedTopic) {
-        this.suggestedTopic = suggestedTopic;
-    }
-
-    public void setPublishingYear(Year publishingYear) {
-        this.publishingYear = publishingYear;
-    }
-
-    public void setSuggestedLanguage(String suggestedLanguage) {
-        this.suggestedLanguage = suggestedLanguage;
-    }
-
-    public void setSuggestedResourceType(String suggestedResourceType) {
-        this.suggestedResourceType = suggestedResourceType;
-    }
-
-    public void setConfidence(Double confidence) {
-        this.confidence = confidence;
-    }
-
-    public void setNotes(String notes) {
-        this.notes = notes;
-    }
-
-    public void setStatus(AnalysisStatus status) {
-        this.status = status;
-    }
-
-    public void setErrorMessage(String errorMessage) {
-        this.errorMessage = errorMessage;
-    }
-
-    public void setProcessingMs(Long processingMs) {
-        this.processingMs = processingMs;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public void setCreatedBy(UUID createdBy) {
-        this.createdBy = createdBy;
     }
 }

@@ -1,5 +1,6 @@
 package ua.fictionallibrary.digital_lib.user.dto;
 
+import org.jspecify.annotations.NonNull;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,4 +22,9 @@ public record LibraryCardRequest(
         String organisation,
         String workPosition
 ) {
+    @Override
+    public @NonNull String toString() {
+        return "LibraryCardRequest[email=***, postcode=***, birthYear=***, livingAddress=***, "
+                + "workOrStudyAddress=***, organisation=***, workPosition=***]";
+    }
 }

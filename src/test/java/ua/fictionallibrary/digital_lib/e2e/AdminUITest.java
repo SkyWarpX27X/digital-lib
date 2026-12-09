@@ -180,6 +180,8 @@ class AdminUITest extends BrowserTestSupport {
 
     private void logout() {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Вийти")).click();
+        assertThat(page).hasURL(Pattern.compile("/digitized-books$"));
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Увійти")).click();
         assertThat(new LoginPage(page).heading()).isVisible();
     }
 

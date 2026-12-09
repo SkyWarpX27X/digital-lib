@@ -10,10 +10,6 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 
 import java.io.IOException;
 
-/**
- * Serves the React build from classpath:/static and falls back to index.html for client-side routes,
- * so that refreshing e.g. /physical-books/new does not return 404.
- */
 @Configuration(proxyBeanMethods = false)
 public class SpaWebConfig implements WebMvcConfigurer {
     private static final Resource INDEX = new ClassPathResource("/static/index.html");

@@ -49,18 +49,6 @@ public class AuditLogEntity {
         return username;
     }
 
-    public String getAction() {
-        return action;
-    }
-
-    public String getMethod() {
-        return method;
-    }
-
-    public String getArgs() {
-        return args;
-    }
-
     public String getResult() {
         return result;
     }
@@ -69,7 +57,4 @@ public class AuditLogEntity {
         return failed;
     }
 
-    public Instant getOccurredAt() {
-        return occurredAt;
-    }
 }

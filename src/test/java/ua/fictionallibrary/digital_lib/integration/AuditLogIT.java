@@ -272,6 +272,27 @@ class AuditLogIT extends AbstractFlowIT {
     }
 
     @Test
+    void personalData_isNeverStored() {
+        String admin = loginAs(UserRole.ADMIN);
+        userService.addUser(newUser("new_user_" + UUID.randomUUID().toString().substring(0, 8), "S3cretPwd!",
+                UserRole.READER), true);
+        String reader = loginAs(UserRole.READER);
+        UUID readerId = idOf(reader);
+        libraryCardService.addLibraryCard(readerId, libraryCardRequest("bababooey@example.com"));
+        PhysicalBookResponse book = physicalBookService.addPhysicalBook(physicalBookRequest("Private reading"));
+        bookOrderService.addBookOrder(new BookOrderRequest("delivery@example.com", book.id(), true), readerId);
+
+        List<Map<String, Object>> rows = auditRows();
+        assertThat(rows).hasSize(4);
+        for (Map<String, Object> row : rows) {
+            String stored = row.get("args") + " " + row.get("result");
+            assertThat(stored).doesNotContain("Jane", "John", "Doe", "Andriivna", "Johnovich",
+                    "bababooey@example.com", "delivery@example.com", "postcode=01001", "birthYear=2007", "Albuquerque", "Meth", "Cook");
+        }
+        assertThat(rows).anySatisfy(row -> assertThat(row.get("username")).isEqualTo(admin));
+    }
+
+    @Test
     void updateUser_selfUpdate_auditsSuccessfully() {
         String username = loginAs(UserRole.READER);
         UUID userId = idOf(username);
