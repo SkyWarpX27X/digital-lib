@@ -8,12 +8,15 @@ import java.util.List;
 
 public record PhysicalBookRequest(
         @NotBlank(message = "Name must not be empty")
+        @Size(max = 100, message = "Name length must be maximum 100")
         String name,
         @NotEmpty(message = "List of authors must not be empty")
         List<String> authors,
         @NotBlank(message = "Description must not be empty")
+        @Size(max = 500, message = "Description length must be maximum 500")
         String description,
         @NotBlank(message = "Topic must be specified")
+        @Size(max = 100, message = "Topic length must be maximum 100")
         String topic,
         @NotNull(message = "Year of publishing must be specified")
         @PastOrPresent(message = "Year of publishing can not be in future")

@@ -14,6 +14,7 @@ import ua.fictionallibrary.digital_lib.common.OnUpdate;
 public record DigitizedBookRequest(
         @Schema(description = "Назва оцифрованої книги", example = "Тигролови")
         @NotBlank(message = "Name must not be empty")
+        @Size(max = 100, message = "Name length must be maximum 100")
         String name,
 
         @Schema(description = "Список авторів оцифрованої книги", example = "Іван Багряний")
@@ -23,10 +24,12 @@ public record DigitizedBookRequest(
         @Schema(description = "Опис оцифрованої книги", example = "Пригодницький роман з автобіографічними елементами " +
                 "Івана Багряного, написаний та виданий 1944 року як «Звіролови» у краківському журналі «Вечірня година».")
         @NotBlank(message = "Description must not be empty")
+        @Size(max = 500, message = "Description length must be maximum 500")
         String description,
 
         @Schema(description = "Тематика або жанр книги", example = "Історичний пригодницький роман")
         @NotBlank(message = "Topic must be specified")
+        @Size(max = 100, message = "Topic length must be maximum 100")
         String topic,
 
         @Schema(description = "Рік першого видання книги", example = "1944")

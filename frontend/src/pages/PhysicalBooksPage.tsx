@@ -11,6 +11,8 @@ import { useTitle } from '../useTitle'
 export default function PhysicalBooksPage() {
   useTitle('Фізичні книги')
   const { hasAnyRole } = useAuth()
+  const canEdit = hasAnyRole(...EDITOR_ROLES)
+  const columns = canEdit ? 7 : 6
   const location = useLocation()
   const message: string | undefined = location.state?.message
   const [query, setQuery] = useState('')
@@ -25,9 +27,9 @@ export default function PhysicalBooksPage() {
           <h1 className="page-title">Фізичні книги</h1>
         </div>
         <div className="filters">
-          {hasAnyRole(...EDITOR_ROLES) &&
+          {canEdit &&
             <Link className="btn btn--secondary" to="/physical-books/import">Імпорт з CSV</Link>}
-          {hasAnyRole(...EDITOR_ROLES) &&
+          {canEdit &&
             <Link className="btn btn--primary" to="/physical-books/new">Додати фізичну книгу</Link>}
         </div>
       </div>
@@ -43,6 +45,7 @@ export default function PhysicalBooksPage() {
             <th>Рік публікації</th>
             <th>Мова</th>
             <th>Вид</th>
+            {canEdit && <th className="table__actions">Дії</th>}
           </tr>
           </thead>
           <tbody>
@@ -50,23 +53,29 @@ export default function PhysicalBooksPage() {
             <tr key={book.id}>
               <td>
                 <div className="table__primary">{book.name}</div>
-                {book.description && <div className="field__hint">{book.description}</div>}
+                {book.description && <div className="field__hint table__clamp" title={book.description}>{book.description}</div>}
               </td>
               <td>{book.authors.join(', ')}</td>
               <td>{book.topic}</td>
               <td>{book.publishingYear}</td>
               <td>{book.language}</td>
               <td>{book.resourceType}</td>
+              {canEdit && (
+                <td className="table__actions">
+                  <Link className="icon-btn" to={`/physical-books/${book.id}/edit`}
+                        aria-label={`Редагувати «${book.name}»`}>✎</Link>
+                </td>
+              )}
             </tr>
           ))}
           {!data && (
             <tr className="table__empty">
-              <td colSpan={6}>Завантаження…</td>
+              <td colSpan={columns}>Завантаження…</td>
             </tr>
           )}
           {books?.length === 0 && (
             <tr className="table__empty">
-              <td colSpan={6}>Книги відсутні</td>
+              <td colSpan={columns}>Книги відсутні</td>
             </tr>
           )}
           </tbody>

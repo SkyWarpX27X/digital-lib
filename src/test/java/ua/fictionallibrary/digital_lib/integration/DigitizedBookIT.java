@@ -11,6 +11,7 @@ import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -215,6 +216,41 @@ class DigitizedBookIT extends AbstractIT {
     }
 
     @Test
+    void updateCover_byArchive_shouldStoreNewCoverKey() throws Exception {
+        UUID id = insertDigitizedBook(uniqueName());
+
+        putCover(id, asDigitalArchiveDepartment())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coverUrl").value(org.hamcrest.Matchers.startsWith(URL + "/" + id + "/cover?v=")));
+        flush();
+
+        String coverKey = jdbc.sql("SELECT cover_key FROM digitized_books WHERE id = :id").param("id", id)
+                .query(String.class).single();
+        assertThat(coverKey).startsWith("digitized-books/" + id + "/cover-").endsWith(".png");
+        verify(fileStorageService).store(eq(coverKey), any(), anyLong(), eq("image/png"));
+    }
+
+    @Test
+    void updateCover_asReaderOrAnonymous_shouldBeRejected() throws Exception {
+        UUID id = insertDigitizedBook(uniqueName());
+
+        putCover(id, asReader()).andExpect(status().isForbidden());
+        putCover(id, request -> request).andExpect(status().isUnauthorized());
+        verify(fileStorageService, never()).store(any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void updateCover_unknownBook_shouldReturn404() throws Exception {
+        putCover(UUID.randomUUID(), asAdmin()).andExpect(status().isNotFound());
+    }
+
+    private ResultActions putCover(UUID id, RequestPostProcessor auth) throws Exception {
+        return mockMvc.perform(multipart(HttpMethod.PUT, URL + "/{id}/cover", id)
+                .file(new MockMultipartFile("cover", "cover.png", "image/png", TestFiles.coverPng()))
+                .with(auth));
+    }
+
+    @Test
     void getAll_isPublic() throws Exception {
         insertDigitizedBook(uniqueName());
 
@@ -315,7 +351,7 @@ class DigitizedBookIT extends AbstractIT {
                 List.of("Dickinson W. Howship"),
                 "The book explores the existence and life of King Arthur",
                 "Історична",
-                Year.of(1850),
+                Year.of(1820),
                 "eng",
                 "Стародрук",
                 false,
@@ -339,7 +375,7 @@ class DigitizedBookIT extends AbstractIT {
         jdbc.sql("""
                 INSERT INTO physical_books
                   (id, name, description, topic, publishing_year, language, resource_type)
-                VALUES (:id, :name, 'desc', 'Історична', 1850, 'eng', 'Стародрук')
+                VALUES (:id, :name, 'desc', 'Історична', 1820, 'eng', 'Стародрук')
                 """)
                 .param("id", id)
                 .param("name", "Physical " + id)

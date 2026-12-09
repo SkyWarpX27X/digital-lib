@@ -82,8 +82,6 @@ public class DigitizedBookController {
                 .body(new InputStreamResource(file.data()));
     }
 
-    //TODO: add pdf/cover updates
-
     @GetMapping("/{id}")
     @Operation(summary = "Отримати оцифровану книгу за ID", description = "Повертає метадані книги. Посилання на PDF (pdfUrl) є лише тоді, " +
             "коли користувач може читати книгу (canRead): книга вільного доступу, або користувач — працівник чи читач із читацьким квитком")
@@ -163,7 +161,17 @@ public class DigitizedBookController {
         return ResponseEntity.ok(response);
     }
 
-
+    @PutMapping(value = "/{id}/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Замінити обкладинку оцифрованої книги",
+            description = "Завантажує нову обкладинку (JPEG, PNG або WebP); зображення іншої пропорції обрізається по центру до 2:3. Попередня обкладинка видаляється")
+    @ApiResponse(responseCode = "200", description = "Обкладинку успішно замінено")
+    @ApiResponse(responseCode = "404", description = "Оцифровану книгу не знайдено", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "413", description = "Файл завеликий", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "Файл не є коректною обкладинкою", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<DigitizedBookResponse> updateCover(@PathVariable UUID id, @RequestPart("cover") MultipartFile cover) {
+        return ResponseEntity.ok(service.updateCover(id, cover));
+    }
 
     @DeleteMapping("/{id}")
     @SecurityRequirement(name = "bearerAuth")

@@ -619,6 +619,15 @@ body {
     gap: 20px;
 }
 
+.table__clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    max-width: 420px;
+}
+
 .field__hint--tight {
     margin: -12px 0 20px;
 }

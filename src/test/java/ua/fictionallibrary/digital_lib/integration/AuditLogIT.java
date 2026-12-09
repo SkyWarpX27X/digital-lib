@@ -478,7 +478,7 @@ class AuditLogIT extends AbstractFlowIT {
     DigitizedBookRequest digitizedBookRequest(String name, UUID physicalBookId) {
         return new DigitizedBookRequest(name, List.of("Dickinson W. Howship"),
                 "The book explores the existence and life of King Arthur", "Історична",
-                Year.of(1850), "eng", "Стародрук", false,
+                Year.of(1820), "eng", "Стародрук", false,
                 physicalBookId);
     }
 

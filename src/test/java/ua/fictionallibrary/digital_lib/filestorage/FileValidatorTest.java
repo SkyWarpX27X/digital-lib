@@ -13,6 +13,7 @@ import ua.fictionallibrary.digital_lib.integration.TestFiles;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -94,32 +95,73 @@ class FileValidatorTest {
     }
 
     @Test
-    void exactRatioCoverAccepted() throws IOException {
-        assertThat(validator.validateCoverImage(file(image(200, 300, "png")))).isEqualTo("image/png");
+    void exactRatioCoverIsStoredUnchanged() throws IOException {
+        byte[] content = image(200, 300, "png");
+        CoverImage cover = validator.prepareCover(file(content));
+        assertThat(cover.data()).isEqualTo(content);
+        assertThat(cover.contentType()).isEqualTo("image/png");
     }
 
     @ParameterizedTest
     @CsvSource({"300, 300", "300, 200", "100, 300"})
-    void grosslyWrongRatioRejected(int width, int height) throws IOException {
-        byte[] content = image(width, height, "png");
-        assertRejected("Cover must have a 2:3 aspect ratio", () -> validator.validateCoverImage(file(content)));
-    }
-
-    @Test
-    void widthWithinConfiguredToleranceAccepted() throws IOException {
-        int height = 300;
-        double idealWidth = height * 2.0 / 3.0;
-        int width = (int) Math.floor(idealWidth * (1 + FileValidator.TOLERANCE));
+    void anyRatioPassesValidationForAnalysis(int width, int height) throws IOException {
         assertThat(validator.validateCoverImage(file(image(width, height, "png")))).isEqualTo("image/png");
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "300, 300, 200, 300", // too wide: full height kept
+            "300, 200, 133, 200",
+            "100, 300, 100, 150", // too tall: full width kept
+    })
+    void wrongRatioIsCroppedTo2x3(int width, int height, int expectedWidth, int expectedHeight) throws IOException {
+        CoverImage cover = validator.prepareCover(file(image(width, height, "png")));
+
+        BufferedImage stored = ImageIO.read(new ByteArrayInputStream(cover.data()));
+        assertThat(stored.getWidth()).isEqualTo(expectedWidth);
+        assertThat(stored.getHeight()).isEqualTo(expectedHeight);
+        assertThat(cover.contentType()).isEqualTo("image/png");
+    }
+
     @Test
-    void widthBeyondConfiguredToleranceRejected() throws IOException {
+    void cropKeepsTheCentre() throws IOException {
+        // 300x300: left and right 50px red, the 200px middle blue -> the cropped 200x300 cover is all blue
+        BufferedImage source = new BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB);
+        for (int x = 0; x < 300; x++)
+            for (int y = 0; y < 300; y++)
+                source.setRGB(x, y, x < 50 || x >= 250 ? 0xFF0000 : 0x0000FF);
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(source, "png", out);
+
+        BufferedImage stored = ImageIO.read(new ByteArrayInputStream(validator.prepareCover(file(out.toByteArray())).data()));
+
+        assertThat(stored.getRGB(0, 0) & 0xFFFFFF).isEqualTo(0x0000FF);
+        assertThat(stored.getRGB(199, 299) & 0xFFFFFF).isEqualTo(0x0000FF);
+    }
+
+    @Test
+    void croppedJpegStaysJpeg() throws IOException {
+        CoverImage cover = validator.prepareCover(file(image(600, 600, "jpg")));
+        assertThat(cover.contentType()).isEqualTo("image/jpeg");
+        assertThat(ImageIO.read(new ByteArrayInputStream(cover.data())).getWidth()).isEqualTo(400);
+    }
+
+    @Test
+    void widthWithinConfiguredToleranceIsNotCropped() throws IOException {
+        int height = 300;
+        double idealWidth = height * 2.0 / 3.0;
+        int width = (int) Math.floor(idealWidth * (1 + FileValidator.TOLERANCE));
+        byte[] content = image(width, height, "png");
+        assertThat(validator.prepareCover(file(content)).data()).isEqualTo(content);
+    }
+
+    @Test
+    void widthBeyondConfiguredToleranceIsCropped() throws IOException {
         int height = 300;
         double idealWidth = height * 2.0 / 3.0;
         int width = (int) Math.ceil(idealWidth * (1 + FileValidator.TOLERANCE)) + 2; // clear of rounding noise
-        byte[] content = image(width, height, "png");
-        assertRejected("Cover must have a 2:3 aspect ratio", () -> validator.validateCoverImage(file(content)));
+        CoverImage cover = validator.prepareCover(file(image(width, height, "png")));
+        assertThat(ImageIO.read(new ByteArrayInputStream(cover.data())).getWidth()).isEqualTo(200);
     }
 
     @Test

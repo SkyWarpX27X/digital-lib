@@ -19,7 +19,7 @@ import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookAddedEvent;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookRepository;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookService;
-import ua.fictionallibrary.digital_lib.physicalbook.ResourceTypeValidationStrategy;
+import ua.fictionallibrary.digital_lib.common.ResourceTypeValidationStrategy;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBook;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookRequest;
 import ua.fictionallibrary.digital_lib.physicalbook.dto.PhysicalBookResponse;
@@ -57,9 +57,9 @@ public class PhysicalBookServiceImpl implements PhysicalBookService {
         PhysicalBook book = toEntity(request);
         ResourceTypeValidationStrategy strategy = strategies.get(book.getResourceType());
         if (strategy == null)
-            strategies.get("Книга").validateResourceType(book);
+            strategies.get("Книга").validateResourceType(book.getPublishingYear());
         else
-            strategy.validateResourceType(book);
+            strategy.validateResourceType(book.getPublishingYear());
         PhysicalBook savedBook = repository.save(book);
         eventPublisher.publishEvent(new PhysicalBookAddedEvent(
                 savedBook.getId(),
@@ -150,8 +150,8 @@ public class PhysicalBookServiceImpl implements PhysicalBookService {
     private void validateResourceType(PhysicalBook book) {
         ResourceTypeValidationStrategy strategy = strategies.get(book.getResourceType());
         if (strategy == null)
-            strategies.get("Книга").validateResourceType(book);
+            strategies.get("Книга").validateResourceType(book.getPublishingYear());
         else
-            strategy.validateResourceType(book);
+            strategy.validateResourceType(book.getPublishingYear());
     }
 }

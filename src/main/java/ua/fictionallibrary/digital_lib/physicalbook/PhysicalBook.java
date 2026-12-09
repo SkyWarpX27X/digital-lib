@@ -22,7 +22,7 @@ public class PhysicalBook {
             inverseJoinColumns = @JoinColumn(name = "author_id")
     )
     private Set<Author> authors;
-    @Column(nullable = false, length = 250)
+    @Column(nullable = false, length = 500)
     private String description;
     @Column(nullable = false, length = 100)
     private String topic;

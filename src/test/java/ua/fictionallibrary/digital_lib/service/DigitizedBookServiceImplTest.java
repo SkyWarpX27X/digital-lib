@@ -13,13 +13,17 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ua.fictionallibrary.digital_lib.author.Author;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
+import ua.fictionallibrary.digital_lib.common.ModernBookValidationStrategy;
+import ua.fictionallibrary.digital_lib.common.OldBookValidationStrategy;
 import ua.fictionallibrary.digital_lib.author.AuthorService;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBook;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookRepository;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
 import ua.fictionallibrary.digital_lib.digitizedbook.implementations.DigitizedBookServiceImpl;
+import ua.fictionallibrary.digital_lib.exception.IllegalResourceTypeException;
 import ua.fictionallibrary.digital_lib.exception.InvalidUploadException;
 import ua.fictionallibrary.digital_lib.filestorage.FileStorageService;
+import ua.fictionallibrary.digital_lib.filestorage.CoverImage;
 import ua.fictionallibrary.digital_lib.filestorage.FileValidator;
 import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.security.Viewer;
@@ -79,7 +83,7 @@ class DigitizedBookServiceImplTest {
     void setUp() {
         TransactionSynchronizationManager.initSynchronization();
         service = new DigitizedBookServiceImpl(repository, eventPublisher, authorService, fileValidator, fileStorageService,
-                libraryCardService);
+                libraryCardService, List.of(new ModernBookValidationStrategy(), new OldBookValidationStrategy()));
     }
 
     @AfterEach
@@ -91,14 +95,14 @@ class DigitizedBookServiceImplTest {
     private DigitizedBookRequest request() {
         return new DigitizedBookRequest("King Arthur in Cornwall", List.of("Dickinson W. Howship"),
                 "The book explores the existence and life of King Arthur", "Історична",
-                Year.of(1850), "eng", "Стародрук", false,
+                Year.of(1820), "eng", "Стародрук", false,
                 UUID.randomUUID());
     }
 
     private DigitizedBook entity() {
         return new DigitizedBook("King Arthur in Cornwall", Set.of(new Author("Dickinson W. Howship")),
                 "The book explores the existence and life of King Arthur", "Історична",
-                Year.of(1850), "eng", "Стародрук", false);
+                Year.of(1820), "eng", "Стародрук", false);
     }
 
     private MockMultipartFile pdfFile() {
@@ -125,7 +129,7 @@ class DigitizedBookServiceImplTest {
         DigitizedBookRequest request = request();
         MockMultipartFile pdf = pdfFile();
         MockMultipartFile cover = coverFile();
-        when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
+        when(fileValidator.prepareCover(cover)).thenReturn(new CoverImage(new byte[]{1, 2, 3}, "image/png"));
         when(authorService.findOrCreate(request.authors())).thenReturn(Set.of(new Author("Dickinson W. Howship")));
         when(repository.save(any(DigitizedBook.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -135,15 +139,15 @@ class DigitizedBookServiceImplTest {
         assertThat(response.authors()).isEqualTo(List.of("Dickinson W. Howship"));
         assertThat(response.description()).isEqualTo("The book explores the existence and life of King Arthur");
         assertThat(response.topic()).isEqualTo("Історична");
-        assertThat(response.publishingYear()).isEqualTo(Year.of(1850));
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1820));
         assertThat(response.language()).isEqualTo("eng");
         assertThat(response.resourceType()).isEqualTo("Стародрук");
         assertThat(response.isCopyrighted()).isFalse();
-        assertThat(response.coverUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/cover");
+        assertThat(response.coverUrl()).startsWith("/api/v1/digitized-books/" + response.id() + "/cover?v=");
         assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/pdf");
 
         verify(fileValidator).validatePdf(pdf);
-        verify(fileValidator).validateCoverImage(cover);
+        verify(fileValidator).prepareCover(cover);
 
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(fileStorageService).store(keyCaptor.capture(), any(), anyLong(), eq("application/pdf"));
@@ -182,7 +186,7 @@ class DigitizedBookServiceImplTest {
 
         assertThat(response.coverUrl()).isNull();
         assertThat(response.pdfUrl()).isEqualTo("/api/v1/digitized-books/" + response.id() + "/pdf");
-        verify(fileValidator, never()).validateCoverImage(any());
+        verify(fileValidator, never()).prepareCover(any());
         verify(fileStorageService, times(1)).store(anyString(), any(), anyLong(), eq("application/pdf"));
         verify(fileStorageService, times(1)).store(anyString(), any(), anyLong(), anyString());
 
@@ -208,7 +212,7 @@ class DigitizedBookServiceImplTest {
     void addDigitizedBook_whenSaveFailsAndTransactionRollsBack_deletesUploadedFiles() {
         DigitizedBookRequest request = request();
         MockMultipartFile cover = coverFile();
-        when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
+        when(fileValidator.prepareCover(cover)).thenReturn(new CoverImage(new byte[]{1, 2, 3}, "image/png"));
         when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
 
         assertThatExceptionOfType(RuntimeException.class)
@@ -237,7 +241,7 @@ class DigitizedBookServiceImplTest {
         assertThat(response.authors()).isEqualTo(List.of("Dickinson W. Howship"));
         assertThat(response.description()).isEqualTo("The book explores the existence and life of King Arthur");
         assertThat(response.topic()).isEqualTo("Історична");
-        assertThat(response.publishingYear()).isEqualTo(Year.of(1850));
+        assertThat(response.publishingYear()).isEqualTo(Year.of(1820));
         assertThat(response.language()).isEqualTo("eng");
         assertThat(response.resourceType()).isEqualTo("Стародрук");
         assertThat(response.isCopyrighted()).isFalse();
@@ -255,7 +259,7 @@ class DigitizedBookServiceImplTest {
 
         DigitizedBookResponse response = service.getDigitizedBook(book.getId(), null);
 
-        assertThat(response.coverUrl()).isEqualTo("/api/v1/digitized-books/" + book.getId() + "/cover");
+        assertThat(response.coverUrl()).startsWith("/api/v1/digitized-books/" + book.getId() + "/cover?v=");
     }
 
     @Test
@@ -481,7 +485,7 @@ class DigitizedBookServiceImplTest {
     void addDigitizedBook_rollbackCleanupFailure_isLoggedAndOtherFilesStillDeleted() {
         DigitizedBookRequest request = request();
         MockMultipartFile cover = coverFile();
-        when(fileValidator.validateCoverImage(cover)).thenReturn("image/png");
+        when(fileValidator.prepareCover(cover)).thenReturn(new CoverImage(new byte[]{1, 2, 3}, "image/png"));
         when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
         assertThatExceptionOfType(RuntimeException.class)
                 .isThrownBy(() -> service.addDigitizedBook(request, request.physicalBookId(), pdfFile(), cover));
@@ -538,5 +542,93 @@ class DigitizedBookServiceImplTest {
                     .isTrue();
         }
         verify(fileStorageService).delete("digitized-books/b/book.pdf");
+    }
+
+    private DigitizedBookRequest modernBookFrom(Year year) {
+        return new DigitizedBookRequest("King Arthur in Cornwall", List.of("Dickinson W. Howship"),
+                "The book explores the existence and life of King Arthur", "Історична",
+                year, "eng", "Книга", false, null);
+    }
+
+    @Test
+    void addDigitizedBook_modernBookBefore1830_isRejectedBeforeUpload() {
+        assertThatExceptionOfType(IllegalResourceTypeException.class)
+                .isThrownBy(() -> service.addDigitizedBook(modernBookFrom(Year.of(1011)), UUID.randomUUID(),
+                        pdfFile(), null));
+
+        verify(fileStorageService, never()).store(any(), any(), anyLong(), any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void updateDigitizedBook_yearChangedSoTypeNoLongerFits_isRejected() {
+        DigitizedBook book = entity();
+        when(repository.findById(book.getId())).thenReturn(Optional.of(book));
+
+        assertThatExceptionOfType(IllegalResourceTypeException.class)
+                .isThrownBy(() -> service.updateDigitizedBook(book.getId(), modernBookFrom(Year.of(1011))));
+
+        verify(repository, never()).save(any());
+        assertThat(book.getPublishingYear()).isEqualTo(Year.of(1820));
+    }
+
+    private DigitizedBook bookWithCover() {
+        DigitizedBook book = entity();
+        book.setPdfKey("digitized-books/abc/book.pdf");
+        book.setCoverKey("digitized-books/abc/cover.jpg");
+        book.setCoverContentType("image/jpeg");
+        when(repository.findById(book.getId())).thenReturn(Optional.of(book));
+        return book;
+    }
+
+    @Test
+    void updateCover_storesNewCoverAndDeletesOldOneAfterCommit() {
+        DigitizedBook book = bookWithCover();
+        MockMultipartFile cover = coverFile();
+        when(fileValidator.prepareCover(cover)).thenReturn(new CoverImage(new byte[]{1, 2, 3}, "image/png"));
+        when(repository.save(any(DigitizedBook.class))).thenAnswer(inv -> inv.getArgument(0));
+        String oldUrl = service.getDigitizedBook(book.getId(), null).coverUrl();
+
+        DigitizedBookResponse response = service.updateCover(book.getId(), cover);
+
+        assertThat(book.getCoverKey()).startsWith("digitized-books/abc/cover-").endsWith(".png");
+        assertThat(book.getCoverContentType()).isEqualTo("image/png");
+        assertThat(response.coverUrl()).startsWith("/api/v1/digitized-books/" + book.getId() + "/cover?v=")
+                .isNotEqualTo(oldUrl);
+        verify(fileStorageService).store(eq(book.getCoverKey()), any(), anyLong(), eq("image/png"));
+        verify(fileStorageService, never()).delete(anyString());
+
+        fireCommit();
+        verify(fileStorageService).delete("digitized-books/abc/cover.jpg");
+        verify(fileStorageService, never()).delete(book.getCoverKey());
+    }
+
+    @Test
+    void updateCover_whenSaveFails_keepsOldCoverAndRemovesNewUpload() {
+        DigitizedBook book = bookWithCover();
+        MockMultipartFile cover = coverFile();
+        when(fileValidator.prepareCover(cover)).thenReturn(new CoverImage(new byte[]{1, 2, 3}, "image/png"));
+        when(repository.save(any(DigitizedBook.class))).thenThrow(new RuntimeException("db down"));
+        ArgumentCaptor<String> uploaded = ArgumentCaptor.forClass(String.class);
+
+        assertThatExceptionOfType(RuntimeException.class).isThrownBy(() -> service.updateCover(book.getId(), cover));
+        fireSynchronizations(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        verify(fileStorageService).store(uploaded.capture(), any(), anyLong(), any());
+        verify(fileStorageService).delete(uploaded.getValue());
+        verify(fileStorageService, never()).delete("digitized-books/abc/cover.jpg");
+    }
+
+    @Test
+    void updateCover_invalidImage_changesNothing() {
+        DigitizedBook book = bookWithCover();
+        MockMultipartFile cover = coverFile();
+        when(fileValidator.prepareCover(cover)).thenThrow(new InvalidUploadException("Image is not valid"));
+
+        assertThatExceptionOfType(InvalidUploadException.class).isThrownBy(() -> service.updateCover(book.getId(), cover));
+
+        verifyNoInteractions(fileStorageService);
+        verify(repository, never()).save(any());
+        assertThat(book.getCoverKey()).isEqualTo("digitized-books/abc/cover.jpg");
     }
 }

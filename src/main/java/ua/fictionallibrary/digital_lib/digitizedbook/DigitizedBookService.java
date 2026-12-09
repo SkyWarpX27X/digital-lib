@@ -25,6 +25,7 @@ public interface DigitizedBookService {
     DigitizedBookResponse addDigitizedBook(DigitizedBookRequest request, UUID physicalBookId, MultipartFile pdf,
                                            MultipartFile cover);
     DigitizedBookResponse updateDigitizedBook(UUID id, DigitizedBookRequest request);
+    DigitizedBookResponse updateCover(UUID id, MultipartFile cover);
     void deleteDigitizedBook(UUID id);
     StoredFile getPdf(UUID id, @Nullable Viewer viewer);
     StoredFile getCover(UUID id);

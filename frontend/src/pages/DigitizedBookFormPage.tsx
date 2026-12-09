@@ -47,6 +47,10 @@ function validate(form: Form, pdf: File | null, creating: boolean): Errors {
 
   if (!form.language) errors.language = 'Мова має бути вказана'
   if (!form.resourceType) errors.resourceType = 'Тип ресурсу має бути вказаний'
+  else if (!errors.publishingYear && form.resourceType === 'Книга' && Number(year) <= 1830)
+    errors.resourceType = 'Книги видані раніше за 1830 можуть бути лише стародруками'
+  else if (!errors.publishingYear && form.resourceType === 'Стародрук' && Number(year) > 1830)
+    errors.resourceType = 'Книги видані пізніше за 1830 не можуть бути стародруками'
   if (creating && !pdf) errors.pdf = 'Оберіть PDF-файл книги'
   return errors
 }
@@ -138,12 +142,22 @@ export default function DigitizedBookFormPage() {
     }
     setFormError(undefined)
     try {
+      // cover first: an invalid image (most likely failure) then leaves the book unchanged
+      if (!creating && cover) {
+        const data = new FormData()
+        data.append('cover', cover)
+        await api<DigitizedBook>(`/api/v1/digitized-books/${id}/cover`, { method: 'PUT', body: data })
+      }
       await api<DigitizedBook>(creating ? '/api/v1/digitized-books' : `/api/v1/digitized-books/${id}`,
         { method: creating ? 'POST' : 'PUT', body })
       navigate('/digitized-books', { state: { message: creating ? 'Книгу успішно оцифровано' : 'Зміни збережено' } })
     } catch (e) {
       if (!(e instanceof ApiError)) throw e
-      if (Object.keys(e.errors).length > 0) setErrors(e.errors)
+      if (Object.keys(e.errors).length > 0) {
+        setErrors(e.errors)
+        const hidden = [e.errors.description, e.errors.topic].filter(Boolean)
+        if (hidden.length > 0) setFormError(hidden.join(' '))
+      }
       else setFormError(e.status === 413 ? 'Файл завеликий' : e.detail)
     }
   }
@@ -249,16 +263,17 @@ export default function DigitizedBookFormPage() {
               {coverPreview
                 ? <img className="cover-picker__preview" src={coverPreview} alt="Обкладинка" />
                 : <div className="cover-picker__preview cover-picker__preview--empty" aria-hidden="true">🖼</div>}
-              {creating && (
-                <div>
-                  <label className="btn btn--secondary">
-                    Обрати зображення
-                    <input type="file" accept="image/jpeg,image/png" hidden
-                           onChange={e => setCover(e.target.files?.[0] ?? null)} />
-                  </label>
-                  <p className="field__hint">Необов'язково. JPG або PNG, співвідношення сторін 2:3.</p>
-                </div>
-              )}
+              <div>
+                <label className="btn btn--secondary">
+                  {creating || !coverPreview ? 'Обрати зображення' : 'Замінити зображення'}
+                  <input type="file" accept="image/jpeg,image/png" hidden
+                         onChange={e => setCover(e.target.files?.[0] ?? null)} />
+                </label>
+                <p className="field__hint">
+                  {creating ? "Необов'язково. " : 'Нова обкладинка замінить поточну після збереження. '}
+                  JPG або PNG. Зображення іншої пропорції буде обрізано по центру до 2:3.
+                </p>
+              </div>
             </div>
           </div>
 

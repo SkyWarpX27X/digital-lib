@@ -4,7 +4,6 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { HOME, RequireAuth, RequireRole } from './auth/guards'
 import { STAFF_ROLES } from './bookOrders'
-import AddPhysicalBookPage from './pages/AddPhysicalBookPage'
 import BookOrdersPage from './pages/BookOrdersPage'
 import CoverAnalysesPage from './pages/CoverAnalysesPage'
 import NewBookOrderPage from './pages/NewBookOrderPage'
@@ -13,6 +12,7 @@ import DigitizedBookPage from './pages/DigitizedBookPage'
 import DigitizedBooksPage, { EDITOR_ROLES } from './pages/DigitizedBooksPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
+import PhysicalBookFormPage from './pages/PhysicalBookFormPage'
 import PhysicalBookImportPage from './pages/PhysicalBookImportPage'
 import PhysicalBooksPage from './pages/PhysicalBooksPage'
 import ProfilePage from './pages/ProfilePage'
@@ -32,11 +32,13 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/" element={<Navigate to={HOME} replace />} />
           <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
           <Route path="/physical-books" element={<RequireAuth><PhysicalBooksPage /></RequireAuth>} />
-          <Route path="/physical-books/new" element={
-            <RequireAuth>
-              <RequireRole roles={[...EDITOR_ROLES]}><AddPhysicalBookPage /></RequireRole>
-            </RequireAuth>
-          } />
+          {['/physical-books/new', '/physical-books/:id/edit'].map(path => (
+            <Route key={path} path={path} element={
+              <RequireAuth>
+                <RequireRole roles={[...EDITOR_ROLES]}><PhysicalBookFormPage /></RequireRole>
+              </RequireAuth>
+            } />
+          ))}
           <Route path="/physical-books/import" element={
             <RequireAuth>
               <RequireRole roles={[...EDITOR_ROLES]}><PhysicalBookImportPage /></RequireRole>

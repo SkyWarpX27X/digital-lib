@@ -8,7 +8,7 @@ import ua.fictionallibrary.digital_lib.exception.IllegalResourceTypeException;
 import ua.fictionallibrary.digital_lib.physicalbook.BookAuthorRow;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBook;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookRepository;
-import ua.fictionallibrary.digital_lib.physicalbook.ResourceTypeValidationStrategy;
+import ua.fictionallibrary.digital_lib.common.ResourceTypeValidationStrategy;
 
 import java.time.Year;
 import java.time.ZoneOffset;
@@ -48,7 +48,7 @@ public class PhysicalBookImportProcessor implements ItemProcessor<PhysicalBookCs
         if (authors.isEmpty()) throw new InvalidCsvRowException("Не вказано жодного автора");
         for (String author : authors)
             if (author.length() > 255) throw new InvalidCsvRowException("Ім'я автора довше за 255 символів");
-        String description = required(row.description(), "опис", 250);
+        String description = required(row.description(), "опис", 500);
         String topic = required(row.topic(), "тема", 100);
         Year year = year(row.publishingYear());
         String language = required(row.language(), "мова", 30);
@@ -60,7 +60,7 @@ public class PhysicalBookImportProcessor implements ItemProcessor<PhysicalBookCs
                     + String.join(", ", new TreeSet<>(strategies.keySet())));
         PhysicalBook book = new PhysicalBook(name, new HashSet<>(), description, topic, year, language, resourceType);
         try {
-            strategy.validateResourceType(book);
+            strategy.validateResourceType(book.getPublishingYear());
         } catch (IllegalResourceTypeException e) {
             throw new InvalidCsvRowException(e.getMessage());
         }

@@ -22,6 +22,7 @@ import ua.fictionallibrary.digital_lib.author.AuthorService;
 import ua.fictionallibrary.digital_lib.common.BookFilter;
 import ua.fictionallibrary.digital_lib.common.BookFilterOptions;
 import ua.fictionallibrary.digital_lib.common.PageRequests;
+import ua.fictionallibrary.digital_lib.common.ResourceTypeValidationStrategy;
 import ua.fictionallibrary.digital_lib.digitizedbook.BookDigitizedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBookDeletedEvent;
 import ua.fictionallibrary.digital_lib.digitizedbook.DigitizedBook;
@@ -31,6 +32,7 @@ import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookRequest;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.DigitizedBookResponse;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.MissingStorageFile;
 import ua.fictionallibrary.digital_lib.digitizedbook.dto.StoredFile;
+import ua.fictionallibrary.digital_lib.filestorage.CoverImage;
 import ua.fictionallibrary.digital_lib.filestorage.FileStorageService;
 import ua.fictionallibrary.digital_lib.filestorage.FileValidator;
 import ua.fictionallibrary.digital_lib.filestorage.StoredObject;
@@ -39,6 +41,7 @@ import ua.fictionallibrary.digital_lib.starter.exception.DataNotFoundException;
 import ua.fictionallibrary.digital_lib.user.LibraryCardService;
 import ua.fictionallibrary.digital_lib.user.UserRole;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -53,6 +56,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
@@ -68,16 +73,19 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     private final FileValidator fileValidator;
     private final FileStorageService fileStorageService;
     private final LibraryCardService libraryCardService;
+    private final Map<String, ResourceTypeValidationStrategy> strategies;
     private final Logger log = LoggerFactory.getLogger(DigitizedBookServiceImpl.class);
 
     public DigitizedBookServiceImpl(DigitizedBookRepository repository, ApplicationEventPublisher publisher, AuthorService authorService, FileValidator fileValidator, FileStorageService fileStorageService,
-                                    LibraryCardService libraryCardService) {
+                                    LibraryCardService libraryCardService, List<ResourceTypeValidationStrategy> strategies) {
         this.repository = repository;
         this.publisher = publisher;
         this.authorService = authorService;
         this.fileValidator = fileValidator;
         this.fileStorageService = fileStorageService;
         this.libraryCardService = libraryCardService;
+        this.strategies = strategies.stream()
+                .collect(Collectors.toMap(ResourceTypeValidationStrategy::getResourceType, Function.identity()));
     }
 
     @Override
@@ -135,15 +143,16 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     @CacheEvict(cacheNames = FILTER_OPTIONS_CACHE, allEntries = true)
     public DigitizedBookResponse addDigitizedBook(DigitizedBookRequest request, UUID physicalBookId, MultipartFile pdf,
                                                   MultipartFile cover) {
+        validateResourceType(request);
         fileValidator.validatePdf(pdf);
-        String coverFormat = (cover != null && !cover.isEmpty()) ? fileValidator.validateCoverImage(cover) : null;
+        CoverImage coverImage = (cover != null && !cover.isEmpty()) ? fileValidator.prepareCover(cover) : null;
+        String coverFormat = coverImage == null ? null : coverImage.contentType();
         String base = STORAGE_PREFIX + UUID.randomUUID();
         String pdfKey = base + "/book.pdf";
-        String coverExtension = "image/png".equals(coverFormat) ? "png" : "jpg";
-        String coverKey = coverFormat == null ? null : base + "/cover." + coverExtension;
+        String coverKey = coverFormat == null ? null : base + "/cover." + coverExtension(coverFormat);
         upload(pdfKey, pdf, "application/pdf");
-        if (coverKey != null)
-            upload(coverKey, cover, coverFormat);
+        if (coverImage != null)
+            upload(coverKey, coverImage);
         DigitizedBook entity = toEntity(request);
         entity.setPdfKey(pdfKey);
         entity.setCoverKey(coverKey);
@@ -155,6 +164,11 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
                 digitizedBook.getName()
         ));
         return toResponse(digitizedBook, true);
+    }
+
+    private void upload(String key, CoverImage cover) {
+        fileStorageService.store(key, new ByteArrayInputStream(cover.data()), cover.data().length, cover.contentType());
+        deleteIfRolledBack(key);
     }
 
     private void upload(String key, MultipartFile file, String contentType) {
@@ -190,6 +204,7 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     public DigitizedBookResponse updateDigitizedBook(UUID id, DigitizedBookRequest request) {
         DigitizedBook book = repository.findById(id)
                 .orElseThrow(() -> new DataNotFoundException("Failed to update, not found digitized book with id " + id));
+        validateResourceType(request);
         book.setName(request.name());
         book.setAuthors(authorService.findOrCreate(request.authors()));
         book.setDescription(request.description());
@@ -204,6 +219,34 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
     @Override
     @Transactional
     @AuditAction
+    public DigitizedBookResponse updateCover(UUID id, MultipartFile cover) {
+        DigitizedBook book = findOrThrow(id);
+        CoverImage coverImage = fileValidator.prepareCover(cover);
+        String coverFormat = coverImage.contentType();
+        String oldKey = book.getCoverKey();
+        // new key per upload: the old object is kept until commit, so a rollback leaves the book with its old cover
+        String folder = book.getPdfKey().substring(0, book.getPdfKey().lastIndexOf('/'));
+        String coverKey = folder + "/cover-" + UUID.randomUUID() + "." + coverExtension(coverFormat);
+        upload(coverKey, coverImage);
+        book.setCoverKey(coverKey);
+        book.setCoverContentType(coverFormat);
+        DigitizedBook saved = repository.save(book);
+        if (oldKey != null)
+            deleteAfterCommit(List.of(oldKey));
+        return toResponse(saved, true);
+    }
+
+    private static String coverExtension(String coverFormat) {
+        return switch (coverFormat) {
+            case "image/png" -> "png";
+            case "image/webp" -> "webp";
+            default -> "jpg";
+        };
+    }
+
+    @Override
+    @Transactional
+    @AuditAction
     @CacheEvict(cacheNames = FILTER_OPTIONS_CACHE, allEntries = true)
     public void deleteDigitizedBook(UUID id) {
         DigitizedBook book = repository.findById(id).orElseThrow(() -> new DataNotFoundException("Failed to delete, not found digitized book with id " + id));
@@ -211,7 +254,10 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
 
         repository.deleteById(id);
         publisher.publishEvent(new DigitizedBookDeletedEvent(id));
+        deleteAfterCommit(keys);
+    }
 
+    private void deleteAfterCommit(List<String> keys) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
@@ -314,8 +360,20 @@ public class DigitizedBookServiceImpl implements DigitizedBookService {
         boolean canRead = !entity.isCopyrighted() || canReadCopyrighted;
         return new DigitizedBookResponse(entity.getId(), entity.getName(), authors, entity.getDescription(),
                 entity.getTopic(), entity.getPublishingYear(), entity.getLanguage(), entity.getResourceType(),
-                entity.isCopyrighted(), entity.getCoverKey() == null ? null : base + "/cover",
+                entity.isCopyrighted(), entity.getCoverKey() == null ? null : coverUrl(base, entity.getCoverKey()),
                 canRead ? base + "/pdf" : null, canRead);
     }
 
+
+    // same rule as for physical books: unknown types are checked as "Книга"
+    private void validateResourceType(DigitizedBookRequest request) {
+        strategies.getOrDefault(request.resourceType(), strategies.get("Книга"))
+                .validateResourceType(request.publishingYear());
+    }
+
+    // the key changes with every replaced cover, so the URL does too: browsers reuse an image already
+    // loaded for the same URL within the page, even with no-store, and would keep showing the old cover
+    private static String coverUrl(String base, String coverKey) {
+        return base + "/cover?v=" + Integer.toHexString(coverKey.hashCode());
+    }
 }

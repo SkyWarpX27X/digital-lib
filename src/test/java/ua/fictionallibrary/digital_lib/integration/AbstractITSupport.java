@@ -100,7 +100,7 @@ public abstract class AbstractITSupport {
         jdbc.sql("""
             INSERT INTO digitized_books
               (id, name, description, topic, publishing_year, language, resource_type, is_copyrighted, pdf_key)
-            VALUES (:id, :name, 'desc', 'Історична', 1850, 'eng', 'Стародрук', :copyrighted, :pdfKey)
+            VALUES (:id, :name, 'desc', 'Історична', 1820, 'eng', 'Стародрук', :copyrighted, :pdfKey)
             """)
                 .param("id", id).param("name", name).param("copyrighted", copyrighted)
                 .param("pdfKey", "digitized-books/" + id + "/book.pdf")

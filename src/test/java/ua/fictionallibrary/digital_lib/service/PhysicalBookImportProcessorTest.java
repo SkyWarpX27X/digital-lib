@@ -8,6 +8,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ua.fictionallibrary.digital_lib.physicalbook.BookAuthorRow;
 import ua.fictionallibrary.digital_lib.physicalbook.PhysicalBookRepository;
 import ua.fictionallibrary.digital_lib.physicalbook.implementations.*;
+import ua.fictionallibrary.digital_lib.common.ModernBookValidationStrategy;
+import ua.fictionallibrary.digital_lib.common.OldBookValidationStrategy;
 
 import java.time.Year;
 import java.time.ZoneOffset;
@@ -66,7 +68,7 @@ class PhysicalBookImportProcessorTest {
         assertThatExceptionOfType(InvalidCsvRowException.class)
                 .isThrownBy(() -> processor.process(valid("Назва", " | ")));
         assertThatExceptionOfType(InvalidCsvRowException.class)
-                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "x".repeat(251), "Тема", "2001", "Українська", "Книга")));
+                .isThrownBy(() -> processor.process(row(2, "Назва", "А", "x".repeat(501), "Тема", "2001", "Українська", "Книга")));
         assertThatExceptionOfType(InvalidCsvRowException.class)
                 .isThrownBy(() -> processor.process(row(2, "Назва", "А", "Опис", "x".repeat(101), "2001", "Українська", "Книга")));
         assertThatExceptionOfType(InvalidCsvRowException.class)
