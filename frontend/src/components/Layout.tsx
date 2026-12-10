@@ -41,6 +41,7 @@ export default function Layout({ children, narrow = false }: { children: ReactNo
         {!hasAnyRole('DIGITAL_ARCHIVE_DEPARTMENT', 'BOOK_DELIVERY_DEPARTMENT', 'ADMIN') ? (
           <nav className="nav">
             <NavLink className={navClass} to="/digitized-books">Каталог</NavLink>
+            {user && <NavLink className={navClass} to="/physical-books">Фізичні книги</NavLink>}
             {hasAnyRole('READER') && <NavLink className={navClass} to="/book-orders">Мої замовлення</NavLink>}
             {user && <NavLink className={navClass} to="/profile">Профіль</NavLink>}
           </nav>
